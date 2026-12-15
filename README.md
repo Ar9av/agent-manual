@@ -25,7 +25,7 @@
 |------|--------|--------------|-------|-----|--------------|
 | [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (35 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
 | [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (14 events) | ✅ | [developers.openai.com/codex](https://developers.openai.com/codex) |
-| [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (13 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
+| [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (14 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
 | [Gemini CLI](tools/gemini-cli/) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
 | [Factory Droid](tools/factory-droid/) | Factory.ai | JSON | ✅ Full (9 events) | ✅ | [docs.factory.ai](https://docs.factory.ai) |
 | [Kiro IDE/CLI](tools/kiro/) | Amazon (AWS) | YAML | ✅ Full | ✅ | [kiro.dev/docs](https://kiro.dev/docs) |
