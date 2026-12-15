@@ -222,9 +222,9 @@ Cursor loads MCP servers from two locations:
 |-------|-----|---------|-------|
 | Rules (MDC format, globs) | https://cursor.com/docs/rules | 2026-06-13 | [official] |
 | Rules (context path) | https://cursor.com/context/rules | 2026-07-23 | [official] |
-| Hooks (all events, stdin fields, env vars) | https://cursor.com/docs/hooks | 2026-07-23 | [official] |
+| Hooks (all events, stdin fields, env vars) | https://cursor.com/docs/hooks (redirects to https://docs.grok.com/build/agents-window/hooks; Cursor's changelog banner says "Cursor is now Grok Build") | 2026-12-15 | [official] |
 | Agent tools list | https://cursor.com/docs/agent/tools | 2026-07-23 | [official] |
-| MCP setup | https://cursor.com/docs/mcp | 2026-07-23 | [official] |
+| MCP setup | https://cursor.com/docs/mcp (redirects to https://docs.grok.com/build/agents-window/mcp) | 2026-12-15 | [official] |
 | Agent best practices | https://cursor.com/blog/agent-best-practices | — | [official] |
-| Changelog | https://cursor.com/changelog | — | [official] |
+| Changelog | https://cursor.com/changelog | 2026-12-15 | [official] |
 | Main docs | https://cursor.com/docs | — | [official] |
