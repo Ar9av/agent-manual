@@ -260,7 +260,7 @@ Cloud agent sessions run autonomously. Hooks load only from `.github/hooks/*.jso
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Hooks concepts (cloud agent) | https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-hooks | 2026-06-13 | [official] |
-| Hooks reference | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-07-23 | [official] |
+| Hooks reference | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
 | Use hooks (CLI) | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks | 2026-07-23 | [official] |
 | Use hooks (cloud agent) | https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/use-hooks | 2026-06-13 | [official] |
 | Error handling hook (SDK) | https://docs.github.com/en/copilot/how-tos/copilot-sdk/use-hooks/error-handling | 2026-06-13 | [official] |

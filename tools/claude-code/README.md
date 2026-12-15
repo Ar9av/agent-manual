@@ -87,8 +87,9 @@ Hook events are defined in `settings.json` under the `hooks` key.
 | `Setup` | `--init-only` / maintenance flag | ❌ | |
 | `UserPromptSubmit` | User submits a prompt, before processing | ✅ (exit 2 erases prompt) | 30 s timeout override |
 | `UserPromptExpansion` | User-typed slash command expands into prompt | ✅ | 30 s timeout override |
+| `PreSkillShellCommand` | Before a skill's injected shell command runs | ✅ (blocks the command; skill loads without its output) | |
 | `PreToolUse` | Before every tool call | ✅ | |
-| `PermissionRequest` | Permission dialog triggered | ✅ (exit 2 denies) | |
+| `PermissionRequest` | Permission dialog triggered | ❌ (exit 2 is not read as a decision; deny via the decision object) | |
 | `PermissionDenied` | Tool denied by auto-mode classifier | ❌ | Use `hookSpecificOutput: { hookEventName: "PermissionDenied", retry: true }` to retry |
 | `PostToolUse` | After tool call succeeds | ❌ | Tool already ran |
 | `PostToolUseFailure` | After tool call fails | ❌ | |
@@ -101,15 +102,19 @@ Hook events are defined in `settings.json` under the `hooks` key.
 | `TaskCompleted` | Task marked completed | ✅ | |
 | `Stop` | Claude finishes a turn | ✅ (continues conversation) | |
 | `StopFailure` | Turn ends due to API error | ❌ | Output/exit code ignored |
+| `Interrupt` | An interrupt ends the main conversation's turn | ❌ | Output/exit code ignored, except `terminalSequence` |
 | `TeammateIdle` | Agent-team teammate about to go idle | ✅ | |
 | `InstructionsLoaded` | `CLAUDE.md` or `.claude/rules/*.md` loaded | ❌ | Exit code ignored |
 | `ConfigChange` | Config file changes during session | ✅ | Except `policy_settings` |
 | `CwdChanged` | Working directory changes | ❌ | |
+| `DirectoryAdded` | Working directory added mid-session via `/add-dir` or the SDK `register_repo_root` control request | ❌ | Stderr goes to debug log |
 | `FileChanged` | Watched file changes on disk | ❌ | |
 | `WorktreeCreate` | Worktree created | ✅ (any non-zero fails creation) | |
-| `WorktreeRemove` | Worktree removed | ❌ | |
+| `WorktreeRemove` | Worktree removed | ✅ (any non-zero exit fails removal if the directory still exists) | |
 | `PreCompact` | Before context compaction | ✅ | |
 | `PostCompact` | After context compaction completes | ❌ | |
+| `PreModelSwitch` | Before a requested model switch is applied | ✅ (blocks the switch) | |
+| `PostModelSwitch` | After the session's model changes (including automatic changes such as restoring the model on resume) | ❌ | Plain-text stdout is added as context |
 | `Elicitation` | MCP server requests user input | ✅ (exit 2 denies) | |
 | `ElicitationResult` | User responds to MCP elicitation | ✅ (becomes decline) | |
 | `SessionEnd` | Session terminates | ❌ | |
@@ -385,7 +390,7 @@ The **Claude Desktop app and claude.ai web app do NOT read your local `.claude/s
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks reference | https://code.claude.com/docs/en/hooks | 2026-07-23 | [official] |
+| Hooks reference | https://code.claude.com/docs/en/hooks | 2026-12-15 | [official] |
 | Overview / installation | https://code.claude.com/docs/en/overview | 2026-07-23 | [official] |
-| Settings reference | https://code.claude.com/docs/en/settings | 2026-07-23 | [official] |
+| Settings reference | https://code.claude.com/docs/en/settings | 2026-12-15 | [official] |
 | Canonical docs redirect | https://docs.anthropic.com/en/docs/claude-code → https://platform.claude.com/docs/en/claude-code → https://code.claude.com/docs | 2026-07-23 | [official] |
