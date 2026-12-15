@@ -23,7 +23,7 @@
 
 | Tool | Vendor | Config format | Hooks | MCP | Official docs |
 |------|--------|--------------|-------|-----|--------------|
-| [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (31 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
+| [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (35 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
 | [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (10 events) | ✅ | [developers.openai.com/codex](https://developers.openai.com/codex) |
 | [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (13 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
 | [Gemini CLI](tools/gemini-cli/) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
