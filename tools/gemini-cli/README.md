@@ -250,9 +250,9 @@ Extensions can provide additional tools and hook configurations. Hooks from inst
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Hooks overview | https://geminicli.com/docs/hooks/ | 2026-07-23 | [official] |
-| Hooks reference | https://geminicli.com/docs/hooks/reference/ | 2026-06-26 | [official] |
+| Hooks reference | https://geminicli.com/docs/hooks/reference/ | 2026-12-15 | [official] |
 | Writing hooks | https://geminicli.com/docs/hooks/writing-hooks/ | 2026-06-26 | [official] |
-| Configuration reference | https://geminicli.com/docs/reference/configuration/ | 2026-07-23 | [official] |
+| Configuration reference | https://geminicli.com/docs/reference/configuration/ | 2026-12-15 | [official] |
 | Hooks index (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/index.md | 2026-06-26 | [github] |
 | Hooks reference (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md | 2026-06-26 | [github] |
 | Writing hooks (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/writing-hooks.md | 2026-06-26 | [github] |
