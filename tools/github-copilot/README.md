@@ -32,7 +32,10 @@ gh extension install github/gh-copilot
 | `.github/hooks/*.json` | Project | Repository-level hook config (cloud agent reads only this) |
 | `~/.copilot/hooks/` | Global | User-level hook configs |
 | `.github/copilot/settings.json` | Project | Inline hooks + settings |
+| `.github/copilot/settings.local.json` | Project (local) | Inline hooks + settings |
 | `~/.copilot/settings.json` | Global | User settings |
+| `/etc/github-copilot/policy.d/*.json`, `C:\ProgramData\GitHub\Copilot\policy.d\*.json`, registry `HKLM\Software\Policies\GitHub\Copilot` | Policy (admin) | Policy hooks; ignore folder trust and `disableAllHooks`. POSIX policy files must be root-owned and not group/world-writable |
+| `.claude/settings.json`, `.claude/settings.local.json` | Project | Claude Code hook files in the repo are **also read** by Copilot (VS Code Local mode: only with `chat.useClaudeHooks`) |
 | `.github/copilot-instructions.md` | Project | Repo-level natural-language instructions |
 | `.github/mcp.json` | Project | MCP server configuration |
 
@@ -106,7 +109,7 @@ Requires HTTPS (except localhost; set `COPILOT_HOOK_ALLOW_LOCALHOST=1` to enable
   "hooks": {
     "preToolUse": [
       {
-        "matcher": "run_in_terminal",
+        "matcher": "bash",
         "hooks": [
           { "type": "command", "bash": "./hooks/validate.sh", "timeoutSec": 30 }
         ]
@@ -121,15 +124,16 @@ Requires HTTPS (except localhost; set `COPILOT_HOOK_ALLOW_LOCALHOST=1` to enable
 }
 ```
 
-`matcher` is an anchored regex on `toolName`. Empty string matches all tools.
+`matcher` is an anchored regex on `toolName` (compiled as `^(?:PATTERN)$`). Empty string matches all tools. The Copilot CLI shell tools are `bash` (Unix) and `powershell` (Windows). With PascalCase events, Claude-style matchers apply and the hook sees Claude tool names such as `Bash` and `Edit`.
 
 ### Exit Code Behavior (command hooks)
 
 | Code | Meaning |
 |------|---------|
 | `0` | Success; stdout parsed as JSON output |
-| `2` | Warning logged; for `permissionRequest` treated as deny; for `preToolUse` treated as warning only (tool call proceeds — NOT a deny) |
-| Other non-zero | For `preToolUse`: tool call is denied (fail-closed). For all other events: failure logged, execution continues (fail-open) |
+| `2` | For `preToolUse` and `permissionRequest`: **deny** |
+| Other non-zero / crash | For `preToolUse`: tool call is denied (fail-closed, "Denied by preToolUse hook (hook errored)"), even if stdout JSON says `allow`. For all other events: failure logged, execution continues (fail-open) |
+| Timeout | **Fail-open on every event, including `preToolUse` and admin-deployed policy hooks.** `timeoutSec` defaults to 30 s (`timeout` is an alias) |
 
 ### stdin Schema
 
@@ -141,7 +145,7 @@ Two naming conventions are supported; the chosen convention controls both the ke
   "sessionId": "abc123",
   "timestamp": 1748300000000,
   "cwd": "/workspace",
-  "toolName": "run_in_terminal",
+  "toolName": "bash",
   "toolArgs": { "command": "npm test" }
 }
 ```
@@ -152,7 +156,7 @@ Two naming conventions are supported; the chosen convention controls both the ke
   "session_id": "abc123",
   "timestamp": "2025-05-26T20:00:00.000Z",
   "cwd": "/workspace",
-  "tool_name": "run_in_terminal",
+  "tool_name": "Bash",
   "tool_input": { "command": "npm test" }
 }
 ```
@@ -198,6 +202,15 @@ Note: `sessionId` / `session_id` is present in all events. Additional fields var
 
 `sessionStart`: can inject `additionalContext` via `prompt`-type hooks only.
 
+### VS Code agent hooks
+
+- Agent hooks in VS Code are **Preview** and may change before general availability.
+- Same files (`.github/hooks/*.json`, `~/.copilot/hooks/`, inline settings) and the same flat `permissionDecision` deny; `ask` requires an interactive approval flow.
+- In Local mode, repo `.claude/settings*.json` hooks load only with `chat.useClaudeHooks`; `chat.hookFilesLocations` configures Local discovery only.
+- Errors in command `preToolUse` hooks deny the call; timeouts fall through to normal permissions. The default `timeoutSec` is not stated (the example uses 10).
+- `chat.useHooks` is not a global hook switch: policy hooks still run when it is off. Repo hooks need a trusted folder.
+- ❓ The VS Code page does not name its terminal tool, so `run_in_terminal` as a matcher value is unverified by official docs.
+
 ### Cloud Agent Constraints
 
 - Linux only (`bash` honored, `powershell` ignored)
@@ -222,7 +235,7 @@ Note: `sessionId` / `session_id` is present in all events. Additional fields var
 
 | Tool | Description |
 |------|-------------|
-| `run_in_terminal` | Execute terminal commands |
+| `run_in_terminal` | Execute terminal commands (VS Code only; ❓ name not confirmed by the official hooks docs; the CLI uses `bash` / `powershell`) |
 | `read_file` | Read file contents |
 | `create_file` / `insert_edit_into_file` | Write/edit files |
 | `list_directory` | List files |
@@ -251,8 +264,8 @@ Cloud agent sessions run autonomously. Hooks load only from `.github/hooks/*.jso
 
 ## Notes
 
-- `disableAllHooks: true` disables all hooks without deleting config files.
-- `ask` decisions are treated as `deny` in non-interactive (cloud) mode.
+- `disableAllHooks: true` disables all hooks without deleting config files, except policy hooks (which ignore it). `allowManagedHooksOnly` blocks user and repo hooks.
+- `ask` decisions are treated as `deny` in the cloud agent and in CLI autopilot.
 - `.github/copilot-instructions.md` is the standard location for project-level natural-language instructions.
 
 ## Sources
@@ -260,7 +273,8 @@ Cloud agent sessions run autonomously. Hooks load only from `.github/hooks/*.jso
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Hooks concepts (cloud agent) | https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-hooks | 2026-06-13 | [official] |
-| Hooks reference | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
+| Hooks reference (re-checked: exit 2 / crash denies on preToolUse, timeouts fail open, `timeoutSec` 30, `bash`/`powershell` tool names, policy paths, `.claude/settings*.json` read) | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
+| VS Code agent hooks (Preview, `chat.useClaudeHooks`) | https://code.visualstudio.com/docs/agent-customization/hooks | 2026-12-15 | [official] |
 | Use hooks (CLI) | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks | 2026-07-23 | [official] |
 | Use hooks (cloud agent) | https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/use-hooks | 2026-06-13 | [official] |
 | Error handling hook (SDK) | https://docs.github.com/en/copilot/how-tos/copilot-sdk/use-hooks/error-handling | 2026-06-13 | [official] |

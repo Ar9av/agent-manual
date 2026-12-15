@@ -14,6 +14,7 @@
 <tr><td><b>Universal Hooks Index</b></td><td>Standardized naming, exit-code blocking rules, and in-depth event execution behaviors for intercepting actions.</td></tr>
 <tr><td><b>Comprehensive Matrix</b></td><td>Side-by-side comparisons of file reads, shell commands, web searches, browser automation, and planning modes.</td></tr>
 <tr><td><b>MCP Config Reference</b></td><td>Direct paths, environment variables, local/remote stdio transports, and tool discovery rules.</td></tr>
+<tr><td><b>Hook Engineering</b></td><td>How to write one hook that blocks correctly in every agent: deny shapes, "no opinion" outputs, fail modes, double-firing, and the consensus of seven cross-agent hook projects. See <a href="hook-engineering/"><code>hook-engineering/</code></a>.</td></tr>
 <tr><td><b>Conventions & Rules</b></td><td>Where to write custom instruction files (e.g., <code>CLAUDE.md</code>, <code>CONVENTIONS.md</code>, <code>.cursor/rules/</code>) to customize agent behaviors.</td></tr>
 </table>
 
@@ -24,13 +25,13 @@
 | Tool | Vendor | Config format | Hooks | MCP | Official docs |
 |------|--------|--------------|-------|-----|--------------|
 | [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (35 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
-| [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (14 events) | ✅ | [developers.openai.com/codex](https://developers.openai.com/codex) |
+| [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (14 events) | ✅ | [learn.chatgpt.com/docs/hooks](https://learn.chatgpt.com/docs/hooks) |
 | [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (14 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
 | [Gemini CLI](tools/gemini-cli/) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
 | [Factory Droid](tools/factory-droid/) | Factory.ai | JSON | ✅ Full (9 events) | ✅ | [docs.factory.ai](https://docs.factory.ai) |
 | [Kiro IDE/CLI](tools/kiro/) | Amazon (AWS) | YAML | ✅ Full | ✅ | [kiro.dev/docs](https://kiro.dev/docs) |
-| [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full — Beta (16 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
-| [Cursor](tools/cursor/) | Anysphere | JSON | ✅ Full (23 events) | ✅ | [cursor.com/docs/hooks](https://cursor.com/docs/hooks) |
+| [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full (20 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
+| [Cursor](tools/cursor/) | Anysphere | JSON | ✅ Full (21 events) | ✅ | [docs.grok.com/build/agents-window/hooks](https://docs.grok.com/build/agents-window/hooks) (redirected from cursor.com/docs/hooks) |
 | [Hermes](tools/hermes/) | NousResearch | YAML | ✅ Full (❓ events) | ✅ | [hermes-agent.nousresearch.com](https://hermes-agent.nousresearch.com/docs) |
 | [Devin CLI](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (7 events) | ✅ | [cli.devin.ai/docs/extensibility/hooks](https://cli.devin.ai/docs/extensibility/hooks/overview) |
 | [Pi Coding Agent](tools/pi-agent/) | earendil-works | JSON + YAML | ✅ Full (7 events) | ✅ | [pi.dev](https://pi.dev) |
@@ -39,7 +40,7 @@
 | [Trae](tools/trae/) | ByteDance | Markdown rules | ⚠️ Via MCP only | ✅ | [docs.trae.ai](https://docs.trae.ai) |
 | [Trae CN](tools/trae-cn/) | ByteDance | Markdown rules | ⚠️ Via MCP only | ✅ | [docs.trae.ai](https://docs.trae.ai) |
 | [Aider](tools/aider/) | Aider-AI | YAML | ❌ Not shipped | ❌ | [aider.chat/docs](https://aider.chat/docs/) |
-| [Google Antigravity](tools/google-antigravity/) | Google | JSON / TOML | ✅ Full (5 events) | ✅ | [antigravity.google](https://antigravity.google) |
+| [Google Antigravity](tools/google-antigravity/) | Google | JSON / TOML | ✅ Full (6 events) | ✅ | [antigravity.google/docs/hooks](https://antigravity.google/docs/hooks/) |
 | [Amazon Q Developer CLI](tools/amazon-q-dev-cli/) | AWS | JSON | ✅ Full (5 events) | ✅ | [docs.aws.amazon.com](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line-installing.html) |
 | [Amp](tools/amp/) | Amp (ex-Sourcegraph) | JSON/JSONC | ⚠️ Plugin API (lifecycle events, no declarative hooks table) | ✅ | [ampcode.com/manual](https://ampcode.com/manual) |
 | [Goose](tools/goose/) | Agentic AI Foundation (ex-Block) | YAML | ✅ Full (11 events) | ✅ | [goose-docs.ai](https://goose-docs.ai/) |
@@ -83,6 +84,7 @@
 | What is PreToolUse called in each tool? | [`_shared/hook-event-comparison.md`](_shared/hook-event-comparison.md) |
 | Where does Tool Y store its config and skills? | [`_shared/config-file-locations.md`](_shared/config-file-locations.md) |
 | Which pages still rely on community or inferred sources? | [`_shared/source-audit.md`](_shared/source-audit.md) |
+| How do I write one hook that blocks correctly in every agent? | [`hook-engineering/`](hook-engineering/) |
 | How do agent-specific tool names (`Bash` vs `run_shell_command` vs `execute_bash`...) map to a common taxonomy? | [`_shared/tool-normalization-map.md`](_shared/tool-normalization-map.md) |
 | What did a session cost, and can I trust the tool's own number? | [`_shared/token-cost-accounting.md`](_shared/token-cost-accounting.md) |
 | The agent runs in a hosted VM (Codex cloud, Claude Code on the web, Cursor cloud agents, Copilot, Replicas...) — what runs at boot, and which hook config does it load? | [`_shared/cloud-agent-environments.md`](_shared/cloud-agent-environments.md) |
@@ -115,6 +117,8 @@ These are tracked separately from the coding-agent matrices because they are dev
 ├── README.md                          # Master index + comparative benchmarks
 ├── frameworks/
 │   └── README.md                      # Sourced framework / SDK catalog
+├── hook-engineering/
+│   └── README.md                      # Writing one hook for every agent: deny/no-op/fail-mode matrix, double-fire map, installer + test patterns
 ├── tools/
 │   └── <tool-name>/
 │       └── README.md                 # Per-tool configuration & command references
@@ -145,11 +149,11 @@ How the same lifecycle moment is named across tools:
 | Agent turn ends | `Stop` | `Stop` | `AfterAgent` | `agentStop` | `Stop` | `Stop` | `stop` | `Stop` | — | — | `Stop` | `Stop` | `turn_end` | `Stop` |
 | Subagent starts | `SubagentStart` | `SubagentStart` | — | `subagentStart` | `SubagentStart` | — | `subagentStart` | — | — | — | — | `SubagentStart` | — | `SubagentStart` |
 | Session starts | `SessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `session.created` | — | `SessionStart` | `SessionStart` | `session_start` | `SessionStart` |
-| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | — | `SessionEnd` | `sessionEnd` | — | — | — | `SessionEnd` | `SessionEnd` | `session_end` | — |
+| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | — | — | — | `SessionEnd` | `SessionEnd` | `session_end` | — |
 | Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | — | — | `PreCompact` ❓ | — | `PreCompact` | — | `PreCompact` |
-| Permission request | `PermissionRequest` | `PermissionRequest` | — | `permissionRequest` | — | — | — | `PermissionRequest` | — | — | `PermissionRequest` | `PermissionDenied` | — | `PermissionRequest` |
-| LLM call | — | — | `BeforeModel` / `AfterModel` | — | — | — | — | — | — | — | — | — | — | `PreLLMCall` / `PostLLMCall` |
-| Notification | `Notification` | — | `Notification` | `notification` | — | `Notification` | — | — | — | — | — | `Notification` | — | — |
+| Permission request | `PermissionRequest` | `PermissionRequest` | — | `permissionRequest` | `PermissionRequest` | — | — | `PermissionRequest` | — | — | `PermissionRequest` | `PermissionDenied` | — | `PermissionRequest` |
+| LLM call | — | `PreModelRequest` / `PostModelRequest` | `BeforeModel` / `AfterModel` | — | — | — | — | — | — | — | — | — | — | `PreLLMCall` / `PostLLMCall` |
+| Notification | `Notification` | — | `Notification` | `notification` | `Notification` | `Notification` | — | — | — | — | — | `Notification` | — | — |
 
 ---
 
@@ -159,18 +163,22 @@ How each tool's `PreToolUse`-equivalent blocks a tool call:
 
 | Tool | Block method | Stderr / reason goes to |
 |------|-------------|------------------------|
-| Claude Code | Exit 2 | LLM as context |
-| Codex CLI | Exit 2 or `{"decision":"block"}` stdout | LLM |
-| GitHub Copilot | `{"permissionDecision":"deny"}` stdout | LLM (via `permissionDecisionReason`) |
-| Gemini CLI | Exit 2 | LLM |
-| Factory Droid | `{"permissionDecision":"deny"}` stdout | LLM |
-| Kimi Code | Exit 2 or `{"permissionDecision":"deny"}` stdout | LLM |
-| Cursor | Exit 2 + `failClosed` option | LLM |
+| Claude Code | Exit 2, or nested `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"}}` stdout | LLM as context |
+| Codex CLI | Exit 2 (stderr must be non-empty), or nested `hookSpecificOutput.permissionDecision:"deny"` stdout; legacy `{"decision":"block"}` still accepted. `ask` is unsupported and the call **runs** | LLM |
+| GitHub Copilot | Flat `{"permissionDecision":"deny"}` stdout. Any non-zero exit or crash on `preToolUse` also denies; timeouts fail open | LLM (via `permissionDecisionReason`); on exit-code deny, only "hook errored" |
+| Gemini CLI | Exit 2, or (preferred) exit 0 + flat `{"decision":"deny","reason":"…"}` | LLM |
+| Factory Droid | Exit 2, or nested `hookSpecificOutput.permissionDecision:"deny"` stdout (flat is ignored) | LLM |
+| Kimi Code | Exit 2, or nested `hookSpecificOutput.permissionDecision:"deny"` stdout | LLM |
+| Cursor | Exit 2 (drops stdout JSON), or exit 0 + flat `{"permission":"deny"}`; `failClosed` option | LLM (via `agent_message`) |
 | Hermes | `{"action":"block","message":"..."}` stdout | LLM |
 | Devin CLI | Exit 2 or `{"decision":"block"}` stdout | LLM |
 | Kiro | Exit 2 | LLM |
 | Pi Agent | Exit 2 | LLM |
 | Azure SRE Agent | Exit 2 or `{"decision":"block"}` stdout (`PostToolUse`); reject with `reason` (`Stop`) | LLM (via `reason` / `additionalContext`) |
+| Google Antigravity | Exit **0** + `{"decision":"deny","reason":"…"}` stdout. Exit 2 / any non-zero exit is an execution failure and **fails open** | LLM (via `reason`) |
+| OpenCode | `throw new Error(reason)` inside `tool.execute.before` (V1) or `ctx.tool.hook("execute.before")` (V2) | LLM |
+
+> Exit 2 is **not** a portable deny: it is ignored by Antigravity, drops the JSON message on Cursor, needs non-empty stderr on Codex, and hides the reason on Copilot. See [`hook-engineering/`](hook-engineering/) for the per-agent deny, "no opinion" and fail-mode matrix.
 
 ---
 

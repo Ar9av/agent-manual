@@ -186,12 +186,12 @@ Comprehensive per-agent reference. All data sourced from official documentation 
   "suppressOutput": boolean
 }
 ```
-`PreToolUse` also supports `"deny"` or `{"updatedInput": {...}}` to rewrite tool input.
+`PreToolUse` denies with the **nested** shape `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` (legacy `{"decision":"block","reason":"..."}` is still accepted), and rewrites input with `hookSpecificOutput.updatedInput`. `permissionDecision:"ask"`, `decision:"approve"`, `continue:false`, `stopReason` and `suppressOutput` are parsed but **not supported** on PreToolUse: the hook is marked failed and the tool call continues. Errors and timeouts fail open. Codex now documents 14 events (adds `SessionEnd`, `PreModelRequest`, `PostModelRequest`, `Interrupt`); see [`tools/codex/`](../tools/codex/). [official: https://learn.chatgpt.com/docs/hooks, fetched 2026-12-15]
 
 ### Hook Config Format (TOML)
 ```toml
 [[hooks.PreToolUse]]
-matcher = "^shell$"
+matcher = "^Bash$"   # shell and exec_command calls match as Bash (official, 2026-12-15)
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
@@ -421,10 +421,13 @@ Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes
 | `TaskOutput` | Get status/output of background tasks |
 | `TaskStop` | Cancel running background tasks |
 
-### Hook Events (Beta)
+### Hook Events
+
+The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `SessionHeartbeat`, `TaskStarted`) with no Beta notice; hooks live only in user-level `~/.kimi-code/config.toml` (no project hook file). See [`tools/kimi-code/`](../tools/kimi-code/). [official, fetched 2026-12-15]
+
 | Event | When | Can Block | Stdin fields |
 |-------|------|-----------|-------------|
-| `PreToolUse` | Before tool execution | ✅ exit 2 | `tool_name`, `tool_input`, `tool_call_id` |
+| `PreToolUse` | Before tool execution | ✅ exit 2, or nested `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"..."}}` | `tool_name`, `tool_input`, `tool_call_id` |
 | `PostToolUse` | After tool succeeds | ❌ | + `tool_output` |
 | `PostToolUseFailure` | After tool fails | ❌ | + `error` |
 | `UserPromptSubmit` | Before user input processed; text appended to context | ✅ blocks model call for turn | `prompt` |
@@ -529,6 +532,8 @@ Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes
 }
 ```
 `updatedInput` on `PreToolUse` mutates tool parameters in-flight.
+
+**Deny:** exit 2, or `permissionDecision:"deny"` **nested under `hookSpecificOutput`** as above. A flat top-level `permissionDecision` is not a documented output and was ignored in a live probe (droid 1.29.0: the tool ran). The older top-level `decision` (`approve`/`block`) is still read. `ask` means "normal permissions apply". Failures fail open unless the hook sets `onFailure: "block"`. [official: https://docs.factory.com/harness/hooks, fetched 2026-12-15]
 
 **Execution:** all matching hooks run in parallel; 60s default timeout; identical commands deduplicated; `$FACTORY_PROJECT_DIR` env var available.
 
@@ -828,14 +833,21 @@ Plugin hooks are registered programmatically via the Plugin SDK.
 ### Hook Config Format
 ```json
 {
-  "event": "preToolUse",
-  "command": ".cursor/hooks/validate.sh",
-  "type": "command",
-  "matcher": "Run shell commands",
-  "timeout": 5000,
-  "failClosed": true
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": ".cursor/hooks/validate.sh",
+        "type": "command",
+        "matcher": "Shell",
+        "timeout": 5,
+        "failClosed": true
+      }
+    ]
+  }
 }
 ```
+`matcher` is a regex on the tool type (`Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task`, `MCP:<tool>`); `timeout` is in seconds. [official: https://docs.grok.com/build/agents-window/hooks, fetched 2026-12-15]
 
 ---
 
@@ -1005,6 +1017,8 @@ Instead of tool-calling loops, Aider implements terminal slash commands:
 | `read_url_content` | Fetch URL and convert HTML to markdown |
 
 ### Hook Events
+> ❓ The Inspect / Decide / Transform taxonomy below comes from community write-ups [community]; it is not on the official hooks page (https://antigravity.google/docs/hooks/, fetched 2026-12-15).
+
 Antigravity supports three categories of lifecycle hooks:
 - **Inspect** (Read-Only, Non-Blocking)
 - **Decide** (Read-Only, Blocking)
@@ -1014,20 +1028,22 @@ Execution order is strictly enforced: **Decide → Transform → Inspect** to pr
 
 | Event | When | Can Block | Notes |
 |-------|------|-----------|-------|
-| `PreToolUse` | Before a tool runs | ✅ | exit 2 or `{"decision":"block"}` |
+| `SessionStart` | Session begins | ❌ | Can inject `injectSteps` |
+| `PreToolUse` | Before a tool runs | ✅ | **exit 0** + `{"decision":"deny","reason":"..."}`. Exit 2 does **not** block |
 | `PostToolUse` | After a tool completes | ❌ | Read-only |
 | `PreInvocation` | Before calling the model | ✅ | For context/instruction injection |
 | `PostInvocation` | After model calls finish | ❌ | |
 | `Stop` | When the execution loop terminates | ✅ | |
 
 **Input format:** JSON via stdin
-**Universal stdin fields:** `hook_event_name`, `tool_name`, `tool_input`, `session_id`
-**Exit codes:** `0` = success | `2` = block (stderr/reason sent to LLM) | other = warning/fails-open
+**Stdin fields:** `toolCall.id`, `toolCall.name`, `toolCall.args`, `stepIdx`, plus `conversationId`, `workspacePaths`, `transcriptPath`, `artifactDirectoryPath` (shell tool: `run_command`, command in `args.CommandLine`)
+**Exit codes:** `0` = stdout JSON is the decision | any non-zero (including `2`), timeout (default 30 s), missing binary, invalid JSON or unknown decision = execution failure, **fails open** for user/workspace hooks (only org-required `PreToolUse` hooks fail closed)
+**Decisions:** `allow`, `auto_approve`, `deny`, `ask`, `force_ask`, `deny_unless_prior_grant`; also `overwrite` and `permissionOverrides`
 
-**stdout response:**
+**stdout response (block):**
 ```json
 {
-  "decision": "block",
+  "decision": "deny",
   "reason": "Security policy violation"
 }
 ```
@@ -1093,7 +1109,7 @@ Execution order is strictly enforced: **Decide → Transform → Inspect** to pr
 **stdin:** JSON `{sessionId, timestamp, cwd, toolName, toolArgs}`
 **stdout `preToolUse`:** `{permissionDecision, permissionDecisionReason, modifiedArgs, additionalContext}`
 **stdout `agentStop`:** `{decision: "block|allow", reason}`
-**Exit codes:** `0` = parse stdout | `2` = warning (deny for `permissionRequest`) | other = fail-open
+**Exit codes:** `0` = parse stdout | on `preToolUse`, `2`, any other non-zero exit, or a crash **denies** the call ("hook errored") even if stdout says allow; other events fail open | timeouts (`timeoutSec`, default 30) fail **open** on every event [official: https://docs.github.com/en/copilot/reference/hooks-reference, fetched 2026-12-15]
 **Cloud agent:** Linux only; `permissionRequest` does not fire; `ask` treated as `deny`
 
 ### Built-in Tools (VS Code)
@@ -1127,7 +1143,7 @@ Plugins are async functions run on **Bun** that export a hooks object. All lifec
 
 | Category | Events |
 |----------|--------|
-| **Tool** | `tool.execute.before` (blocking — return `{ block: true, message }`) · `tool.execute.after` |
+| **Tool** | `tool.execute.before` (blocking — `throw new Error(reason)`; V2: `ctx.tool.hook("execute.before")`, also throw) · `tool.execute.after` |
 | **Session** | `session.created` · `session.updated` · `session.deleted` · `session.idle` · `session.error` · `session.compacted` · `session.diff` · `session.status` |
 | **Message** | `message.updated` · `message.removed` · `message.part.updated` · `message.part.removed` |
 | **File** | `file.edited` · `file.watcher.updated` |

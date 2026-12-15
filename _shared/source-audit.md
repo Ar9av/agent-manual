@@ -81,6 +81,9 @@ These remain intentionally marked rather than guessed:
 |---|---|---|
 | Pi Agent hooks and advanced extensions | Community/vendor GitHub | No stronger official docs page surfaced in the repo’s existing source set |
 | Google Antigravity skill/rules path conventions | Community + installer inference | Official docs confirm the product, but some path specifics are not cleanly documented in one canonical page |
+| Google Antigravity Decide / Inspect / Transform hook taxonomy | Community only | Re-checked 2026-12-15: not on the official hooks page (https://antigravity.google/docs/hooks/), which documents only events, `hooks.json` and the decision JSON. Flagged ❓ [community] on the tool page and in `agent-tools-hooks-config.md` |
+| Windsurf Cascade hooks | Third-party only | The official Cascade hooks page now 308-redirects to Devin Local docs (2026-12-15). Windsurf facts in `hook-engineering/` come from ast-cx-hooks and claw-hooks, which disagree on the `hooks.json` shape |
+| Copilot in VS Code deny shape | Conflicting | Official VS Code page shows flat `permissionDecision`; agenthooks' live corpus and ast-cx-hooks use nested `hookSpecificOutput`. Left ❓ in `hook-engineering/` §11 |
 | AutoGen "2.0" branding | Not used | Official docs verify stable AutoGen docs, not the exact `2.0` label requested in the screenshot |
 | OpenCode plugin ecosystem examples | Community | Useful examples exist, but they are not normative product docs |
 | `_shared/activity-agent-matrix.md` not yet extended to the 9 tools added 2026-07-23 | N/A | Adding accurate per-activity columns (file ops, shell, browser, etc.) for Amazon Q Dev CLI, Amp, Goose, OpenHands, Crush, Continue CLI, Auggie, Qwen Code, Warp requires deeper per-tool verification than the initial pass did; each new tool's own README already documents its built-in tools |

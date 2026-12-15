@@ -72,11 +72,26 @@ Additional rule locations: **User Rules** (global Cursor settings), **Team Rules
 
 > **Cursor Cloud Agents:** cloud agents run command hooks from the repo's `.cursor/hooks.json` (plus dashboard team hooks), not from `~/.cursor/hooks.json`, and not during early read-only exploration turns. Boot commands live in `.cursor/environment.json`. Doc-only; see [`_shared/cloud-agent-environments.md`](../../_shared/cloud-agent-environments.md).
 
-Cursor has **21 hook events** (18 agent + 2 Tab + 1 App Lifecycle) across two config files (`.cursor/hooks.json` project, `~/.cursor/hooks.json` global). All hooks receive JSON via stdin.
+Cursor has **21 hook events** (18 agent + 2 Tab + 1 App Lifecycle) from project `.cursor/hooks.json` and user `~/.cursor/hooks.json`, plus the enterprise, team and Claude sources listed below. All hooks receive JSON via stdin.
 
 **Env vars available to all hooks:** `CURSOR_PROJECT_DIR`, `CURSOR_VERSION`, `CURSOR_USER_EMAIL`, `CURSOR_TRANSCRIPT_PATH`, `CURSOR_CODE_REMOTE`, `CLAUDE_PROJECT_DIR` (alias for `CURSOR_PROJECT_DIR`)
 
-**Exit codes:** `0` = allow | `2` = block (stderr → LLM) | other = proceed (or block if `failClosed: true`)
+**Exit codes:** `0` = allow | `2` = block (stderr → LLM; equivalent to `permission: "deny"`) | other = proceed (or block if `failClosed: true`)
+
+**JSON deny is flat** (field `permission`, no nesting):
+
+| Event | Output |
+|-------|--------|
+| `preToolUse` | `{"permission":"allow"\|"deny","user_message":"...","agent_message":"...","updated_input":{...}}` |
+| `beforeShellExecution` / `beforeMCPExecution` | `{"permission":"allow"\|"deny"\|"ask","user_message":"...","agent_message":"..."}` |
+| `beforeReadFile` | `{"permission":"allow"\|"deny","user_message":"..."}` |
+| `beforeSubmitPrompt` | `{"continue":true\|false,"user_message":"..."}` |
+
+- **Invalid JSON or a schema mismatch on a permission hook blocks**, even with `failClosed: false`. Crash, timeout or a non-2 exit fails open unless `failClosed: true`.
+- **`ask`** is enforced only on `beforeShellExecution` and `beforeMCPExecution`. On `preToolUse` it is accepted by the schema but not enforced; on `subagentStart` it is treated as deny.
+- `additional_context` works on `postToolUse`, `postToolUseFailure` and `sessionStart` (which also takes `env`).
+- Matcher is a regex (`""` or `*` = all). For `preToolUse`/`postToolUse`/`postToolUseFailure` it matches the tool type: `Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task`, `MCP:<tool>`. For before/afterShellExecution it matches the full command string.
+- On Windows, commands run through PowerShell with JSON piped in; scripts read it from `$input`.
 
 ### All Hook Events
 
@@ -140,7 +155,7 @@ Base fields present on all events: `conversation_id`, `generation_id`, `model`, 
       {
         "command": ".cursor/hooks/validate.sh",
         "type": "command",
-        "matcher": "Run shell commands",
+        "matcher": "Shell",
         "timeout": 30,
         "failClosed": true
       }
@@ -162,11 +177,23 @@ Base fields present on all events: `conversation_id`, `generation_id`, `model`, 
 | Enterprise (Windows) | `C:\ProgramData\Cursor\hooks.json` |
 | Team | Cloud-distributed (Enterprise only) |
 
-Priority order: **Enterprise > Team > Project > User**
+Priority order: **Enterprise > Team > Project > User > Claude project-local > Claude project > Claude user**
+
+### Third-Party (Claude Code) Hooks
+
+By default Cursor also loads Claude Code hooks from `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`, below its own sources. The setting is "Include Third-Party Plugins, Skills, and Other Configs" (on by default). Claude events are mapped (e.g. `UserPromptSubmit`→`beforeSubmitPrompt`); `Notification` and `PermissionRequest` are not supported. Claude's nested `hookSpecificOutput.permissionDecision` is honoured as well as the flat form; other exit codes fail open.
+
+### Trust and Timeouts: Agents Window vs Terminal UI
+
+| | Agents Window | Terminal UI |
+|--|--|--|
+| Config | `.cursor/hooks.json`, `~/.cursor/hooks.json` | `*.json` files under `<project>/.grok/hooks/` and `~/.grok/hooks/`, PascalCase event names |
+| Project hook trust | Run without a separate trust step | Require `/hooks-trust` |
+| Default timeout | "Platform default" (no number given) | 5 s |
 
 ### Cloud Agent Hook Availability
 
-The following hooks are **unavailable** in cloud/background agents: `sessionStart`, `sessionEnd`, `beforeSubmitPrompt`, `beforeTabFileRead`, `afterTabFileEdit`, `workspaceOpen`, `beforeMCPExecution`, `afterMCPExecution`, `afterAgentResponse`, `afterAgentThought`, `stop`.
+The following hooks are **unavailable** in cloud agents: `sessionStart`, `sessionEnd`, `beforeMCPExecution` / `afterMCPExecution` (deferred; they do fire on Self-Hosted Machines workers), `beforeTabFileRead`, `afterTabFileEdit`, `workspaceOpen`.
 
 ## Built-in Agent Tools
 
@@ -222,7 +249,8 @@ Cursor loads MCP servers from two locations:
 |-------|-----|---------|-------|
 | Rules (MDC format, globs) | https://cursor.com/docs/rules | 2026-06-13 | [official] |
 | Rules (context path) | https://cursor.com/context/rules | 2026-07-23 | [official] |
-| Hooks (all events, stdin fields, env vars) | https://cursor.com/docs/hooks (redirects to https://docs.grok.com/build/agents-window/hooks; Cursor's changelog banner says "Cursor is now Grok Build") | 2026-12-15 | [official] |
+| Hooks (21 events, flat deny JSON, invalid-JSON blocks, ask scope, cloud list, Terminal UI vs Agents Window; `cursor.com/docs/hooks` 308s here; Cursor's changelog banner says "Cursor is now Grok Build") | https://docs.grok.com/build/agents-window/hooks | 2026-12-15 | [official] |
+| Third-party (Claude Code) hooks | https://docs.grok.com/build/agents-window/reference/third-party-hooks | 2026-12-15 | [official] |
 | Agent tools list | https://cursor.com/docs/agent/tools | 2026-07-23 | [official] |
 | MCP setup | https://cursor.com/docs/mcp (redirects to https://docs.grok.com/build/agents-window/mcp) | 2026-12-15 | [official] |
 | Agent best practices | https://cursor.com/blog/agent-best-practices | — | [official] |

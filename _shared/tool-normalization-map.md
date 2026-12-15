@@ -48,10 +48,10 @@ Tools whose *only* function is control-flow inside the harness (ask-user, plan-m
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `shell` | `shell` | |
+| `shell` | `shell` | Hook payload `tool_name` is `Bash`: official docs (2026-12-15) say shell and `exec_command` calls "match as `Bash`". agenthooks fixtures from Codex 0.142–0.145 show `shell`, so accept both |
 | `read_file` | `file_read` | |
 | `write_file` | `file_write` | |
-| `apply_patch` | `file_write` | unified diff |
+| `apply_patch` | `file_write` | unified diff; hook payload carries the patch in `tool_input.command`; also matched by `Edit`/`Write` matchers |
 | `exec_command` / `write_stdin` | `shell` | long-lived PTY session |
 | `update_plan` | `other:todo` | |
 | `multi_tool_use` / `multi_tool_use.parallel` | — | wrapper, not itself an event |

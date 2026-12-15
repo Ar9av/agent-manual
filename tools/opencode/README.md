@@ -10,7 +10,8 @@
 - Config: https://opencode.ai/docs/config/
 - Agents: https://opencode.ai/docs/agents/
 - Skills: https://opencode.ai/docs/skills/
-- Plugins: https://opencode.ai/docs/plugins/
+- Plugins (V2): https://opencode.ai/docs/plugins/
+- Plugins (V1): https://opencode.ai/v1/docs/plugins
 - GitHub: https://github.com/anomalyco/opencode
 - Awesome OpenCode: https://github.com/awesome-opencode/awesome-opencode
 
@@ -51,9 +52,11 @@ The `.opencode/` and `~/.config/opencode/` directories use **plural names** for 
 
 OpenCode uses a **plugin system** as its primary extension mechanism. Plugins run on **Bun** and are TypeScript/JavaScript modules. Native hook events are provided via plugins rather than a built-in hook config key.
 
-### Plugin Hook Events
+> **Two plugin APIs exist.** `opencode.ai/docs/plugins/` now documents **V2**; the V1 docs moved to `opencode.ai/v1/docs/plugins`. Everything from "Plugin Hook Events" through "Plugin Structure" below is the **V1** API (config key `"plugin"`). "V1 plugin implementations do not run in V2. Moving a file or renaming its config entry is not enough." See [V2 plugins](#v2-plugins). In both versions, block a tool call by **throwing** inside the hook.
 
-Plugins can register callbacks for 30+ lifecycle events:
+### Plugin Hook Events (V1)
+
+V1 plugins can register callbacks for 30+ lifecycle events:
 
 | Category | Events |
 |----------|--------|
@@ -77,11 +80,13 @@ Specialized hooks (returned as top-level keys alongside event handlers):
 | `tool` | Define custom tools using a `tool()` factory function with Zod-based argument schemas |
 | `tool.execute.before` | Intercept/modify tool args before execution |
 | `tool.execute.after` | Process tool results post-execution |
-| `stop` | Intercept agent termination attempts |
+| `stop` | ❓ Intercept agent termination attempts (not in the official V1 hook-key list) |
 | `experimental.chat.system.transform` | Inject context into system prompt |
 | `experimental.session.compacting` | Preserve state during compaction |
 
-### Plugin Configuration
+Other official V1 hook keys: `chat.message`, `chat.params`, `chat.headers`, `permission.ask`, `command.execute.before`, `tool.definition`, `experimental.chat.messages.transform`.
+
+### Plugin Configuration (V1)
 
 ```json
 {
@@ -93,9 +98,9 @@ Note: npm package names are bare — no `npm:` prefix. Local files use relative 
 
 Or place plugins directly in `.opencode/plugins/` (auto-loaded, no config entry needed).
 
-### Plugin Structure
+### Plugin Structure (V1)
 
-Plugins export an **async function** (not a static object) receiving a context argument and returning a hooks object with dot-namespaced keys:
+V1 plugins export an **async function** (not a static object) receiving a context argument and returning a hooks object with dot-namespaced keys:
 
 ```ts
 // .opencode/plugins/my-plugin.ts
@@ -130,6 +135,15 @@ export const MyPlugin: Plugin = async ({ project, client, $, directory, worktree
 - `worktree` — Git worktree path
 
 Plugin dependencies go in `.opencode/package.json`; OpenCode runs `bun install` automatically.
+
+### V2 plugins
+
+- Config key is **`"plugins"`** (plural). Plugin arrays merge from lowest to highest precedence. V2 also auto-discovers `.opencode/plugin/`.
+- A plugin is `Plugin.define({ id, setup(ctx) })`. Pre-tool hook: `ctx.tool.hook("execute.before", (event) => …)`, with the tool arguments in `event.input`; post-tool: `"execute.after"`.
+- **Block:** throw inside the hook (e.g. `throw new Error("Do not read .env files")`). No `return { block: true }` is documented.
+- Other V2 hooks: `permission.hook("evaluate")` (effect `allow | ask | deny`; an explicit configured `deny` is final and does not invoke the hook), `ctx.shell.hook("create.before")`, and session hooks (fork, prompt, context, compaction, …).
+- V1 object entrypoints are supported in OpenCode `1.18.29` and newer; one package can export both a `server()` (V1) and a `setup()` (V2) entrypoint.
+- Timeouts and error handling for tool hooks are not documented in either version.
 
 ## Built-in Tools
 
@@ -263,7 +277,10 @@ Custom slash commands go in `.opencode/commands/`.
 | Config reference | https://opencode.ai/docs/config/ | 2026-06-26 | [official] |
 | Agents reference | https://opencode.ai/docs/agents/ | 2026-06-26 | [official] |
 | Skills reference | https://opencode.ai/docs/skills/ | 2026-06-26 | [official] |
-| Plugins reference | https://opencode.ai/docs/plugins/ | 2026-06-26 | [official] |
+| Plugins overview (now V2; lists no hook names) | https://opencode.ai/docs/plugins/ | 2026-12-15 | [official] |
+| Plugins V1 (event list, `"plugin"` key, `tool.execute.before` throw) | https://opencode.ai/v1/docs/plugins | 2026-12-15 | [official] |
+| Plugins V2 server API (`ctx.tool.hook`, permission/shell hooks) | https://opencode.ai/docs/build/plugins/server | 2026-12-15 | [official] |
+| Migrate V1 → V2 (`"plugins"` key, `Plugin.define`, V1 impls don't run in V2, V2 throw example) | https://opencode.ai/docs/build/plugins/migrate-v1 | 2026-12-15 | [official] |
 | Permissions reference | https://opencode.ai/docs/permissions/ | 2026-07-23 | [official] |
 | GitHub repo | https://github.com/anomalyco/opencode | 2026-06-26 | [github] |
 | Awesome OpenCode | https://github.com/awesome-opencode/awesome-opencode | 2026-06-26 | [community] |

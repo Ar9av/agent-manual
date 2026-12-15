@@ -77,7 +77,7 @@ Most settings hot-reload on file change without a session restart (including `pe
 
 > **Claude Code on the web:** the cloud sandbox loads hooks from the repo's `.claude/settings.json` and from server-managed settings only; user-level settings stay on your machine. A committed hook command must therefore contain no machine-specific paths. Pattern and live verification: [`_shared/cloud-agent-environments.md`](../../_shared/cloud-agent-environments.md).
 
-Hook events are defined in `settings.json` under the `hooks` key.
+Hook events are defined in `settings.json` under the `hooks` key. The official reference lists **35 events** (checked 2026-12-15).
 
 ### Supported Events
 
@@ -86,10 +86,10 @@ Hook events are defined in `settings.json` under the `hooks` key.
 | `SessionStart` | Session begins or resumes | ❌ | |
 | `Setup` | `--init-only` / maintenance flag | ❌ | |
 | `UserPromptSubmit` | User submits a prompt, before processing | ✅ (exit 2 erases prompt) | 30 s timeout override |
-| `UserPromptExpansion` | User-typed slash command expands into prompt | ✅ | 30 s timeout override |
-| `PreSkillShellCommand` | Before a skill's injected shell command runs | ✅ (blocks the command; skill loads without its output) | |
+| `UserPromptExpansion` | User-typed slash command expands into prompt | ✅ | No timeout override (600 s default) |
+| `PreSkillShellCommand` | Before a skill's injected shell command runs | ✅ (blocks the command; skill loads without its output) | Skill-injected shell commands do **not** fire `PreToolUse`; gate them here |
 | `PreToolUse` | Before every tool call | ✅ | |
-| `PermissionRequest` | Permission dialog triggered | ❌ (exit 2 is not read as a decision; deny via the decision object) | |
+| `PermissionRequest` | Permission dialog triggered | ✅ (via `decision` object) | Exit 2 is "not read as a decision"; deny through the `decision` object |
 | `PermissionDenied` | Tool denied by auto-mode classifier | ❌ | Use `hookSpecificOutput: { hookEventName: "PermissionDenied", retry: true }` to retry |
 | `PostToolUse` | After tool call succeeds | ❌ | Tool already ran |
 | `PostToolUseFailure` | After tool call fails | ❌ | |
@@ -102,7 +102,7 @@ Hook events are defined in `settings.json` under the `hooks` key.
 | `TaskCompleted` | Task marked completed | ✅ | |
 | `Stop` | Claude finishes a turn | ✅ (continues conversation) | |
 | `StopFailure` | Turn ends due to API error | ❌ | Output/exit code ignored |
-| `Interrupt` | An interrupt ends the main conversation's turn | ❌ | Output/exit code ignored, except `terminalSequence` |
+| `Interrupt` | An interrupt ends the main conversation's turn | ❌ | Output/exit code ignored, except `terminalSequence`; 30 s timeout override |
 | `TeammateIdle` | Agent-team teammate about to go idle | ✅ | |
 | `InstructionsLoaded` | `CLAUDE.md` or `.claude/rules/*.md` loaded | ❌ | Exit code ignored |
 | `ConfigChange` | Config file changes during session | ✅ | Except `policy_settings` |
@@ -113,8 +113,8 @@ Hook events are defined in `settings.json` under the `hooks` key.
 | `WorktreeRemove` | Worktree removed | ✅ (any non-zero exit fails removal if the directory still exists) | |
 | `PreCompact` | Before context compaction | ✅ | |
 | `PostCompact` | After context compaction completes | ❌ | |
-| `PreModelSwitch` | Before a requested model switch is applied | ✅ (blocks the switch) | |
-| `PostModelSwitch` | After the session's model changes (including automatic changes such as restoring the model on resume) | ❌ | Plain-text stdout is added as context |
+| `PreModelSwitch` | Before a requested model switch is applied | ✅ (blocks the switch) | 30 s timeout override |
+| `PostModelSwitch` | After the session's model changes (including automatic changes such as restoring the model on resume) | ❌ | Plain-text stdout is added as context; 30 s timeout override |
 | `Elicitation` | MCP server requests user input | ✅ (exit 2 denies) | |
 | `ElicitationResult` | User responds to MCP elicitation | ✅ (becomes decline) | |
 | `SessionEnd` | Session terminates | ❌ | |
@@ -151,9 +151,11 @@ Hook events are defined in `settings.json` under the `hooks` key.
 |------|---------|
 | `0` | Success; stdout parsed for optional JSON output fields |
 | `2` | Blocking error on supported events; stderr sent to Claude as error message |
-| Other | Non-blocking warning; first line of stderr shown in transcript |
+| Other | Non-blocking error, action proceeds; first line of stderr shown in transcript (unless `onFailure: "block"`) |
 
-Exit code 2 is **not** limited to `PreToolUse` — it applies to all events marked ✅ in the table above.
+Exit code 2 is **not** limited to `PreToolUse` — it applies to all events marked ✅ in the table above, except `PermissionRequest` (exit 2 is not read as a decision there). `SessionStart`, `SubagentStart` and `SessionEnd` cannot block.
+
+**Failure and timeouts fail open by default:** a crashed or timed-out `command`, `http` or `mcp_tool` hook "doesn't block the tool call". Set `onFailure: "block"` (below) to make a failure act like exit 2.
 
 ### Command Hook Fields
 
@@ -162,13 +164,16 @@ Exit code 2 is **not** limited to `PreToolUse` — it applies to all events mark
 | `type` | Yes | `"command"`, `"http"`, `"mcp_tool"`, `"prompt"`, or `"agent"` |
 | `command` | Yes (command) | Shell command to execute |
 | `args` | No | Argument list; when present, command is exec'd directly (no shell) |
-| `shell` | No | `"bash"` (default) or `"powershell"`; ignored when `args` is set |
+| `shell` | No | `"bash"` (default: Git Bash on Windows, `sh` on macOS/Linux) or `"powershell"`; defaults to `"powershell"` on Windows when Git Bash isn't installed. Ignored when `args` is set |
+| `onFailure` | No | `"continue"` (default, fail-open) or `"block"` (failure/timeout acts like exit 2). v2.1.295+ (v2.1.328+ for `mcp_tool`) |
 | `timeout` | No | Seconds before cancellation (see defaults below) |
 | `statusMessage` | No | Custom spinner message while hook runs |
 | `async` | No | `true` → run in background, output discarded, Claude proceeds immediately |
 | `asyncRewake` | No | `true` → run in background **and** wake Claude if exit code 2 (implies `async`). Stderr shown to Claude as system reminder |
 | `if` | No | Permission-rule pattern filter, e.g. `"Bash(git *)"` |
 | `once` | No | `true` → run once per session then deregister (skill frontmatter only) |
+
+**Windows:** without Git Bash the `Bash` tool is not registered, so match `Bash|PowerShell`. In that setup a shell-form `PreToolUse`, `PermissionRequest` or `PreSkillShellCommand` hook that fails with `onFailure` unset can block.
 
 **`async` vs `asyncRewake`:** `async: true` is fire-and-forget (output discarded). `asyncRewake: true` also runs in the background but re-wakes Claude and sends hook output if exit code 2 — use for long background operations that may need human attention.
 
@@ -180,7 +185,7 @@ Exit code 2 is **not** limited to `PreToolUse` — it applies to all events mark
 | `headers` | No | Additional HTTP headers (key-value object) |
 | `allowedEnvVars` | No | Env var names allowed for interpolation in headers |
 
-To block via HTTP hook: return 2xx with JSON `{ "decision": "block" }` (non-2xx = non-blocking error).
+To block via HTTP hook: return 2xx with JSON `{ "decision": "block" }` (non-2xx = non-blocking error). For `PreToolUse`, top-level `decision` is deprecated: return `hookSpecificOutput.permissionDecision: "deny"` instead (see PreToolUse decisions below).
 
 ### MCP Tool Hook Fields
 
@@ -227,13 +232,31 @@ or, to inject context into Claude's context window from a `PreToolUse` hook:
 
 `additionalContext` (a string injected into Claude's context window) is an event-specific field inside `hookSpecificOutput`, not a top-level field.
 
+#### PreToolUse decisions
+
+To deny a tool call with JSON (exit 0):
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Destructive command blocked by hook."
+  }
+}
+```
+
+`permissionDecision` takes `allow`, `deny`, `ask` or `defer` (`defer` needs `-p`). When several hooks answer, precedence is `deny > defer > ask > allow`. With `allow`, `updatedInput` replaces the entire tool input. The top-level `decision`/`reason` fields are deprecated for `PreToolUse` (`"approve"` maps to `allow`, `"block"` to `deny`).
+
 ### Timeout Defaults
 
 | Hook type | Default | Overrides |
 |-----------|---------|-----------|
-| `command` | 600 s | `UserPromptSubmit`/`UserPromptExpansion` → 30 s; `MessageDisplay` → 10 s |
-| `http` | 600 s | `UserPromptSubmit`/`UserPromptExpansion` → 30 s |
-| `mcp_tool` | 600 s | `UserPromptSubmit`/`UserPromptExpansion` → 30 s |
+| `command` | 600 s | `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch` → 30 s; `MessageDisplay` → 10 s |
+| `http` | 600 s | `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch` → 30 s |
+| `mcp_tool` | 600 s | `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch` → 30 s |
+
+`SessionEnd` hooks share a 1.5 s budget. `UserPromptExpansion` has no override, so the 600 s default applies.
 | `prompt` | 30 s | — |
 | `agent` | 60 s | — |
 
@@ -390,7 +413,7 @@ The **Claude Desktop app and claude.ai web app do NOT read your local `.claude/s
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks reference | https://code.claude.com/docs/en/hooks | 2026-12-15 | [official] |
+| Hooks reference (re-checked: 35 events, PreToolUse deny JSON, `onFailure`, exit-2 per event, timeouts, `shell` default) | https://code.claude.com/docs/en/hooks | 2026-12-15 | [official] |
 | Overview / installation | https://code.claude.com/docs/en/overview | 2026-07-23 | [official] |
 | Settings reference | https://code.claude.com/docs/en/settings | 2026-12-15 | [official] |
 | Canonical docs redirect | https://docs.anthropic.com/en/docs/claude-code → https://platform.claude.com/docs/en/claude-code → https://code.claude.com/docs | 2026-07-23 | [official] |

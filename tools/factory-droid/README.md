@@ -6,9 +6,8 @@
 
 ## Links
 
-- Docs: https://docs.factory.ai
-- Hooks guide: https://docs.factory.ai/cli/configuration/hooks-guide
-- Hooks reference: https://docs.factory.ai/reference/hooks-reference
+- Docs: https://docs.factory.ai (308 → docs.factory.com)
+- Hooks reference (guide + reference merged): https://docs.factory.com/harness/hooks
 - CLI reference: https://docs.factory.ai/reference/cli-reference
 - Custom Droids (subagents): https://docs.factory.ai/cli/configuration/custom-droids
 - Plugins: https://docs.factory.ai/cli/configuration/plugins
@@ -53,6 +52,7 @@ droid
 | `~/.factory/settings.json` | Global | User settings |
 | `.factory/hooks.json` | Project | Project-scoped hook definitions |
 | `.factory/settings.json` | Project | Project settings |
+| `settings.local.json` (any level dir) | Local | Highest-precedence hooks within its directory |
 | — (Enterprise Controls) | Organization | Org-level managed hook policy |
 | `$FACTORY_PROJECT_DIR` | Env var | Project root reference |
 
@@ -78,7 +78,11 @@ Hooks provide deterministic control over Droid's behavior — actions that alway
 
 ### Configuration Example
 
-Hooks are defined in `hooks.json` at the scope root (`~/.factory/hooks.json` user-level, `.factory/hooks.json` project-level, plus an org-level policy via Enterprise Controls). If no `hooks.json` is found, Droid falls back to a `hooks` key inside the matching `settings.json`. The older nested path `.factory/hooks/hooks.json` is still read for backward compatibility, but any new save now writes to `hooks.json` at the scope root:
+**Levels** (highest first): Org (Enterprise Controls managed settings + org-enabled plugins) > Runtime (`--settings`) > Folder (`.factory/` dirs below the git root) > Project (`.factory/` at the git root) > User (`~/.factory/`).
+
+**Files within one directory** (highest first): `settings.local.json` (under `hooks`) > `hooks.json` (or legacy `hooks/hooks.json`, keyed directly by event name) > `settings.json` (under `hooks`). They merge **per event**: an event defined in `hooks.json` replaces the same event in that directory's `settings.json`; it is not a whole-file fallback. Plugins supply `hooks/hooks.json`.
+
+Example `hooks.json`:
 
 ```json
 {
@@ -125,6 +129,8 @@ Event-specific additional fields:
 
 `permission_mode` values: `"off"`, `"spec"`, `"auto-low"`, `"auto-medium"`, `"auto-high"`.
 
+The shell tool is `Execute`. A `Bash` matcher works as an alias (likewise `Agent`→`Task`), but hook input always reports the Droid tool name, so a script that checks `tool_name == "Bash"` never matches.
+
 ### Blocking Mechanisms
 
 Hooks can block by either exit code or structured JSON output on stdout.
@@ -136,6 +142,8 @@ Hooks can block by either exit code or structured JSON output on stdout.
 | `0` | Continue; stdout shown in transcript (UserPromptSubmit/SessionStart inject stdout as context) |
 | `2` | Block — stderr fed back to Droid. PreToolUse blocks the tool call; UserPromptSubmit blocks prompt; Stop/SubagentStop block stoppage |
 | Other | Non-blocking error; stderr shown to user, execution continues |
+
+Failures fail **open** by default: a non-2 exit, a timeout, or invalid JSON is a non-blocking error. Set `"onFailure": "block"` on a hook to make failures and timeouts block on `PreToolUse`, `PostToolUse`, `UserPromptSubmit` and `PreCompact`.
 
 #### JSON Output (advanced)
 
@@ -154,14 +162,21 @@ Event-specific JSON fields:
 
 | Event | JSON field | Values / Notes |
 |-------|-----------|----------------|
-| `PreToolUse` | `permissionDecision` | `"allow"` / `"deny"` / `"ask"` |
-| `PreToolUse` | `permissionDecisionReason` | Shown to user alongside the permission decision |
-| `PreToolUse` | `updatedInput` | Override tool input |
+| `PreToolUse` | `hookSpecificOutput.permissionDecision` | `"allow"` / `"deny"` / `"ask"` (ask: call not auto-allowed, normal permissions apply; one hook's ask overrides another's allow). Nested inside hookSpecificOutput with `hookEventName: "PreToolUse"`; a flat top-level `permissionDecision` is **not** a documented output |
+| `PreToolUse` | `hookSpecificOutput.permissionDecisionReason` | Shown to user alongside the permission decision |
+| `PreToolUse` | `hookSpecificOutput.updatedInput` | Merges the named params into the tool input |
+| `PreToolUse` | `decision` (legacy, top-level) | `"approve"` = allow, `"block"` = deny; still read, `permissionDecision` wins if both set |
 | `PostToolUse` | `decision` | `"block"` to send feedback (tool already ran) |
 | `PostToolUse` | `hookSpecificOutput.additionalContext` | Extra context for Droid (nested inside hookSpecificOutput) |
 | `UserPromptSubmit` | `decision` | `"block"` to block |
 | `UserPromptSubmit` | `hookSpecificOutput.additionalContext` | Inject context when prompt is not blocked |
-| `SessionStart` | `additionalContext` | Inject context into session |
+| `SessionStart` | `hookSpecificOutput.additionalContext` | Inject context into session |
+
+`additionalContext` reaches the model for PostToolUse, UserPromptSubmit and SessionStart, not PreToolUse. Deny example:
+
+```json
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked by policy"}}
+```
 | `Stop` / `SubagentStop` | `decision` | `"block"` to block |
 
 ### Path Best Practices
@@ -169,7 +184,13 @@ Event-specific JSON fields:
 - Use `$FACTORY_PROJECT_DIR/path/to/script.sh` for project-relative scripts.
 - Use absolute paths (`/usr/local/bin/script.sh`, `~/.factory/hooks/script.sh`) for global scripts.
 - Never use relative paths — Droid's working directory can change during execution.
-- Default hook execution timeout: 60 seconds (configurable per hook).
+- Default hook execution timeout: 60 seconds (configurable per hook, whole seconds 1–2147483).
+
+### Trust and Windows
+
+- The TUI asks for folder trust and runs no hooks until the folder is trusted. `droid exec` does **not** ask for folder trust and runs project hooks. Changed hooks run without an approval step.
+- Org settings support `allowManagedHooksOnly` and `hooks.hooksDisabled`.
+- On Windows, `cmd.exe` runs user, project and org hooks: use `%VAR%`, and `.sh` scripts won't run. Plugin hooks use Git Bash.
 
 ## Common Hook Use Cases
 
@@ -222,8 +243,7 @@ Or manage interactively with `/plugins`. Plugin manifests live at `.factory-plug
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Quickstart / Installation | https://docs.factory.ai/cli/getting-started/quickstart | 2026-07-23 | [official] — install commands unchanged |
-| Hooks guide | https://docs.factory.ai/cli/configuration/hooks-guide | 2026-07-23 | [official] — added settings.json fallback + scope-root migration note |
-| Hooks reference | https://docs.factory.ai/reference/hooks-reference | 2026-07-23 | [official] — 9 events unchanged, org-level scope added |
+| Hooks reference (old hooks-guide + hooks-reference URLs 308 here) | https://docs.factory.com/harness/hooks | 2026-12-15 | [official] — nested hookSpecificOutput deny/updatedInput/additionalContext, legacy decision, onFailure, invalid-JSON fail-open, level + per-directory file precedence, trust, Windows cmd.exe, Execute alias |
 | CLI reference | https://docs.factory.ai/reference/cli-reference | 2026-07-23 | [official] — `droid mcp add`/`plugin` commands unchanged |
 | MCP configuration | https://docs.factory.ai/cli/configuration/mcp | 2026-07-23 | [official] — MCP lives in dedicated `mcp.json`, not `settings.json` (README corrected) |
 | Custom droids (subagents) | https://docs.factory.ai/cli/configuration/custom-droids | 2026-07-23 | [official] — added personal scope `~/.factory/droids/` |

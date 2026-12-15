@@ -47,9 +47,11 @@ Manual binary downloads for macOS (Apple Silicon, x86_64) and Linux (x86_64, arm
 | `.codex/config.toml` | Project | Project overrides |
 | `.codex/hooks.json` | Project | Project hooks |
 | `requirements.toml` | Managed | Admin-enforced policies |
+| `/etc/codex/hooks.json` (Windows: `%ProgramData%\OpenAI\Codex\hooks.json`) | System | System-wide hooks (managed, trusted by policy) |
+| `<plugin>/hooks/hooks.json` | Plugin | Plugin hooks |
 | `AGENTS.md` | Project | Natural-language instructions |
 
-If a single config layer has both `hooks.json` and inline `[hooks]` in `config.toml`, Codex loads both and warns. Prefer one representation per layer.
+If a single config layer has both `hooks.json` and inline `[hooks]` in `config.toml`, Codex loads both and warns. Prefer one representation per layer. Project hooks load only from trusted project layers.
 
 ## Hooks
 
@@ -89,7 +91,9 @@ allow_managed_hooks_only = true
 | `PreModelRequest` | Before each model request attempt, including retries (diagnostic only; cannot change context or block) | Turn |
 | `PostModelRequest` | Reports the outcome of each model request attempt (diagnostic only) | Turn |
 | `Interrupt` | User interrupts an active main-thread turn (not run for subagents; matcher ignored; 1 s default timeout, 3 s max) | Turn |
-| `SessionEnd` | Main thread ends (not run for subagents; 1 s default timeout, 3 s max) | Session |
+| `SessionEnd` | Main thread ends (not run for subagents; matcher: reason; 1 s default timeout, 3 s max) | Session |
+
+14 events in total per the official hooks page (fetched 2026-12-15).
 
 > Note: `apply_patch` now correctly emits `PreToolUse`/`PostToolUse` hooks — this was fixed in [PR #18391](https://github.com/openai/codex/pull/18391) ('fix(core): emit hooks for apply_patch edits'), which closed [issue #16732](https://github.com/openai/codex/issues/16732). Hook reliability for MCP tool calls may still vary.
 
@@ -125,15 +129,25 @@ Hooks return JSON to stdout. Universal fields (most events):
 ```
 
 Event-specific shapes:
-- **PreToolUse** — deny with `"permissionDecision": "deny"`, rewrite with `"updatedInput"`, or inject `"additionalContext"`
+- **PreToolUse** — deny with the **nested** shape below, rewrite with `hookSpecificOutput.permissionDecision: "allow"` + `"updatedInput"` (for Bash and `apply_patch` it must include a string `command`), or inject `hookSpecificOutput.additionalContext`. Plain stdout text is ignored.
+
+  ```json
+  {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Destructive command blocked by hook."}}
+  ```
+
+  The older `{"decision":"block","reason":"..."}` shape is still accepted, and `exit 2` + stderr reason also blocks. `permissionDecision: "ask"`, legacy `decision: "approve"`, `continue: false`, `stopReason` and `suppressOutput` are **parsed but not supported yet**: Codex marks the hook run as failed, reports the error, and **continues the tool call**. There is no `ask` for PreToolUse.
 - **PermissionRequest** — return `"decision": {"behavior": "allow"|"deny", "message": "..."}`
 - **PostToolUse** — block with `"decision": "block"` (does not undo side effects)
 - **Stop / SubagentStop** — `"decision": "block"` prompts continuation
 - **SubagentStart** — `"continue": false` is parsed but does NOT actually prevent subagent startup (effectively non-blocking)
 
-> **Live-verified 2026-07-23** on Ubuntu 24.04, codex-cli v0.145.0, with an OpenAI API key (note: `OPENAI_API_KEY` alone is **not** picked up automatically — you must run `printenv OPENAI_API_KEY | codex login --with-api-key` once to persist it to `~/.codex/auth.json`; without it, requests fail with a 401 even though the env var is exported). Confirmed: the real `tool_name` for the shell tool is exactly `"Bash"` (matches this page's matcher examples). A `PreToolUse` hook that denies via **`exit 2` + stderr text** correctly blocks the tool call (`"PreToolUse Blocked"` in the log, command never runs). However, the documented **stdout-JSON path — `{"permissionDecision":"deny", ...}` — did NOT block the call** in this test; the hook fired (confirmed via its own side-effect log) but the tool executed anyway. Until this is re-verified against a newer build, prefer `exit 2` for reliable blocking rather than trusting the JSON `permissionDecision` field alone.
+> **Live-verified 2026-07-23** on Ubuntu 24.04, codex-cli v0.145.0, with an OpenAI API key (note: `OPENAI_API_KEY` alone is **not** picked up automatically — you must run `printenv OPENAI_API_KEY | codex login --with-api-key` once to persist it to `~/.codex/auth.json`; without it, requests fail with a 401 even though the env var is exported). Confirmed: the real `tool_name` for the shell tool is exactly `"Bash"` (matches this page's matcher examples). A `PreToolUse` hook that denies via **`exit 2` + stderr text** correctly blocks the tool call (`"PreToolUse Blocked"` in the log, command never runs). The test's stdout-JSON deny used the **flat** shape `{"permissionDecision":"deny", ...}`, which is not a documented PreToolUse output, and it did NOT block (the hook fired, the tool ran). That matches the official docs: the documented JSON deny is nested under `hookSpecificOutput` (or legacy `decision: "block"`), shown above. The nested shape was not part of this live test.
 
 Exit code `2` with stderr text also signals blocking/denial for some events.
+
+**Timeouts and failures:** `timeout` is in seconds; the default is 600 for most hooks, and 1 s (max 3) for `SessionEnd` and `Interrupt`. A timeout, crash or malformed output is a hook failure, not a deny: only an explicit deny or exit 2 blocks, so hooks fail open (no fail-closed option is documented).
+
+**Windows:** `commandWindows` / `command_windows` overrides `command` on Windows.
 
 ### Hook Security Model
 
@@ -193,9 +207,13 @@ command = "~/.codex/hooks/log-tool.sh"
 | `PreToolUse`, `PostToolUse`, `PermissionRequest` | Tool name | `Bash`, `apply_patch`, `mcp__filesystem__read_file` |
 | `SessionStart` | Start source | `startup`, `resume`, `clear`, `compact` |
 | `PreCompact`, `PostCompact` | Trigger type | `manual`, `auto` |
-| `UserPromptSubmit`, `Stop` | N/A | Matcher ignored |
+| `SubagentStart`, `SubagentStop` | `agent_type` | |
+| `SessionEnd` | Reason | |
+| `UserPromptSubmit`, `Stop`, `Interrupt`, `PreModelRequest`, `PostModelRequest` | N/A | Matcher ignored |
 
 Use `"*"`, `""`, or omit `matcher` to match all.
+
+Tool aliases: shell commands and unified exec (`exec_command`) both match as `Bash` (command in `tool_input.command`); `apply_patch` also matches `Edit` and `Write`; `spawn_agent` matches `Agent`.
 
 ## Built-in Tools
 
@@ -232,7 +250,7 @@ https://developers.openai.com/codex/github-action
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks reference | https://developers.openai.com/codex/hooks (redirects to https://learn.chatgpt.com/docs/hooks) | 2026-12-15 | [official] |
+| Hooks reference (re-checked: nested deny, unsupported outputs, 14 events, timeouts, system paths, `commandWindows`, aliases; `developers.openai.com/codex/hooks` redirects here) | https://learn.chatgpt.com/docs/hooks | 2026-12-15 | [official] |
 | CLI reference | https://developers.openai.com/codex/cli/reference (redirects to https://learn.chatgpt.com/docs/developer-commands) | 2026-07-23 | [official] |
 | CLI features | https://developers.openai.com/codex/cli/features | 2026-06-26 | [official] |
 | Config reference | https://developers.openai.com/codex/config-reference (redirects to https://learn.chatgpt.com/docs/config-file/config-reference) | 2026-07-23 | [official] |

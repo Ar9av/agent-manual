@@ -7,7 +7,7 @@
 ## Links
 
 - Docs: https://moonshotai.github.io/kimi-code/en/
-- Hooks (Beta): https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html
+- Hooks: https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html
 - Config files: https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html
 - Agents & Subagents: https://www.kimi.com/code/docs/en/kimi-code-cli/customization/agents.html
 - Skills: https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html
@@ -48,13 +48,15 @@ kimi
 | `.kimi-code/local.toml` | Project | Project-level overrides (machine-specific, e.g. extra workspace dirs; recommended to `.gitignore`) |
 | `.kimi-code/mcp.json` | Project | Project-local MCP servers |
 
+Hooks live **only** in user-level `~/.kimi-code/config.toml` (or local plugins). There is no project-level hook file, so `.kimi-code/local.toml` cannot carry hooks.
+
 Config format is TOML. Override the default directory with `KIMI_CODE_HOME`. Use `/reload` inside the CLI to apply config changes without restarting; `/reload-tui` for UI preferences only.
 
 ## Hooks
 
-> As of 2026-07-23, the official hooks docs no longer carry a Beta/schema-may-change notice. Fail-open: hook failures do not interrupt workflows.
+> The official hooks docs carry no Beta notice (re-checked 2026-12-15). Fail-open: "Even if the script errors or times out, the CLI will not interrupt your work." Only `PreToolUse`, `Stop` and `UserPromptSubmit` can block.
 
-### Supported Events (16 total)
+### Supported Events (20 total)
 
 | Event | When | Filter field | Can Block? |
 |-------|------|-------------|-----------|
@@ -65,7 +67,11 @@ Config format is TOML. Override the default directory with `KIMI_CODE_HOME`. Use
 | `Stop` | Agent turn ends normally | — | ✅ (JSON stdout) |
 | `StopFailure` | Turn ends due to error | Error type | ❌ |
 | `SessionStart` | Session created or resumed | `startup` or `resume` | ❌ |
-| `SessionEnd` | Session closes | `exit` | ❌ |
+| `SessionEnd` | Session closes | `exit` or `archive` | ❌ |
+| `UserPromptQueued` | ❓ (not described in source) | ❓ | ❌ |
+| `TurnStarted` | ❓ (not described in source) | ❓ | ❌ |
+| `SessionHeartbeat` | ❓ (not described in source) | ❓ | ❌ |
+| `TaskStarted` | ❓ (not described in source) | ❓ | ❌ |
 | `SubagentStart` | Subagent initializes | Agent name | ❌ |
 | `SubagentStop` | Subagent completes | Agent name | ❌ |
 | `PreCompact` | Before context compaction | `manual` or `auto` | ❌ |
@@ -88,6 +94,8 @@ timeout = 30
 event = "PostToolUse"
 command = "~/.kimi-code/hooks/post-tool.sh"
 ```
+
+`timeout` is in seconds, range 1–600, default 30.
 
 ### Exit Code Behavior
 
@@ -113,6 +121,8 @@ For `Stop` blocking, exit 0 and output structured JSON stdout (not exit code 2):
   "cwd": "/Users/user/project"
 }
 ```
+
+Documented base fields: `hook_event_name`, `session_id`, `session_title`, `client_type`, `cwd`. ❓ The official page uses `tool_input.command` but does not explicitly name a `tool_name` field.
 
 ### Structured Block (alternative to exit 2)
 
@@ -161,7 +171,7 @@ Kimi Code CLI speaks the [Agent Client Protocol](https://agentclientprotocol.com
 
 ## Notes
 
-- Hooks are no longer marked Beta in the official docs (checked 2026-07-23).
+- Hooks are not marked Beta in the official docs (checked 2026-12-15).
 - Config is TOML; there is no documented JSON auto-migration from a prior format.
 - Uses same skill format as Claude Code.
 - `kimi-cli` repo (MoonshotAI/kimi-cli) is being wound down; canonical repo is MoonshotAI/kimi-code.
@@ -170,7 +180,7 @@ Kimi Code CLI speaks the [Agent Client Protocol](https://agentclientprotocol.com
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks event reference | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-07-23 | [official] |
+| Hooks event reference (20 events, user-only hook config, timeout 1–600 s default 30, SessionEnd exit/archive, no Beta notice) | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-15 | [official] |
 | Config files | https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html | 2026-07-23 | [official] |
 | Config files (mirror) | https://moonshotai.github.io/kimi-code/en/configuration/config-files | 2026-07-23 | [official mirror] |
 | Getting started / npm install | https://moonshotai.github.io/kimi-code/en/guides/getting-started | 2026-07-23 | [official mirror] |

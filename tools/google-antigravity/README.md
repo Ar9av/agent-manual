@@ -45,6 +45,8 @@ The agent reads declarative, behavioral rules and multi-step automated workflows
 
 ## Hooks
 
+> ❓ [community] The Decide / Inspect / Transform taxonomy and pipeline below come from community write-ups (Medium SDK guide). They are **not** on the official hooks page (checked 2026-12-15); the official page documents only the events, `hooks.json` format and decision JSON further down.
+
 Antigravity supports a standard lifecycle interceptor system. Interceptors are classified into three categories based on their function:
 - **Decide** (Read-Only, Blocking): Used for policy enforcement and security guardrails. Returns a decision (`allow` or `deny`). If any Decide hook denies, execution short-circuits.
 - **Inspect** (Read-Only, Non-Blocking): Used for observability, logging, audit trails, and metrics. Runs concurrently after an event (e.g., `PostToolCallHook`).
@@ -56,11 +58,14 @@ The execution pipeline runs: **Decide → Execute → Inspect/PostToolCall**. Tr
 
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `PreToolUse` | Before a tool is executed | ✅ (exit 2 or JSON block) |
+| `SessionStart` | Session starts | ❓ (can return `injectSteps` with `systemMessage`) |
+| `PreToolUse` | Before a tool is executed | ✅ (exit **0** + JSON `{"decision":"deny","reason":"..."}`; exit 2 does **not** block) |
 | `PostToolUse` | After a tool completes | ❌ |
 | `PreInvocation` | Before the agent calls the model | ✅ |
 | `PostInvocation` | After model calls finish | ❌ |
 | `Stop` | When the execution loop terminates | ✅ |
+
+`matcher` (regex; `""` or `*` matches all) applies only to `PreToolUse` and `PostToolUse`. Hooks in `~/.gemini/antigravity-cli/settings.json` aren't loaded; use `hooks.json`.
 
 ### Hook Input (stdin JSON)
 
@@ -94,15 +99,18 @@ The execution pipeline runs: **Decide → Execute → Inspect/PostToolCall**. Tr
 }
 ```
 
-Valid decision values for `PreToolUse`: `"allow"`, `"deny"`, `"ask"` (prompts while respecting cached permissions), and `"force_ask"` (always prompts, ignoring cached permissions). (`"block"` is not a valid value.) For `Stop`, `"continue"` re-enters the execution loop; any other value allows termination.
+To block a `PreToolUse` call the hook must **exit 0** and write a valid JSON decision to stdout.
+
+Valid decision values for `PreToolUse`: `"allow"`, `"auto_approve"`, `"deny"`, `"ask"` (prompts while respecting cached permissions), `"force_ask"` (always prompts, ignoring cached permissions), and `"deny_unless_prior_grant"`. (`"block"` is not a valid value.) Other output fields: `reason`, `overwrite` (shallow merge into `toolCall.args`) and `permissionOverrides`. For `Stop`, `"continue"` re-enters the execution loop; any other value allows termination.
 
 ### Exit Code Behavior
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success, continue |
-| `2` | Block action (blocking events only); stderr/reason sent to LLM |
-| Other | Warning; execution continues |
+| `0` | Success; stdout JSON decision (if any) is applied |
+| `2` / any other non-zero | Execution failure: logged and ignored, the action **proceeds** (fail-open). Exit 2 is not a documented block. |
+
+**Fail-open:** for user and workspace hooks, a missing binary, non-zero exit, timeout, invalid JSON or an unrecognised decision all let the call through. Only organization-required `PreToolUse` hooks configured by enterprise administrators fail closed. `timeout` is in seconds, default 30.
 
 ### Example Config (`hooks.json`)
 
@@ -210,7 +218,7 @@ Antigravity 2.0 (I/O 2026) added a native Browser subagent that operates via hea
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Docs home | https://antigravity.google/docs/home | 2026-06-13 | [official] |
-| Lifecycle Hooks | https://antigravity.google/docs/hooks | 2026-07-23 | [official] |
+| Lifecycle Hooks (6 events, exit-0 JSON deny, decision values, fail-open, timeout) | https://antigravity.google/docs/hooks/ | 2026-12-15 | [official] |
 | Workflows & Rules | https://antigravity.google/docs/rules-workflows | 2026-06-13 | [official] |
 | Community forum | https://discuss.ai.google.dev/t/does-antigravity-support-hooks-similar-to-the-hook-functionality-in-windsurf/121062 | 2026-06-13 | [community] |
 | Migrating to Antigravity CLI (hook deny value, skills path) | https://medium.com/google-cloud/migrating-to-antigravity-cli-a841c6964f37 | 2026-06-13 | [community] |
