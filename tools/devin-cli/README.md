@@ -1,4 +1,4 @@
-# Devin CLI (Devin for Terminal)
+# Devin CLI (Devin for Terminal), plus Devin Desktop (ex-Windsurf)
 
 > Cognition's AI software engineer, available as a terminal CLI.
 
@@ -54,20 +54,22 @@ Files containing `.local.` are auto-excluded from git.
 
 ## Hooks
 
-8 hook events, with two hook types: **command** (shell script) and **prompt** (LLM evaluation).
+10 hook events (official docs, 2026-12-15), with two hook types: **command** (shell script) and **prompt** (LLM evaluation).
 
 ### Supported Events
 
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `PreToolUse` | Before a tool executes | ✅ (exit 2 or stdout JSON) |
+| `PreToolUse` | Before a tool executes | ✅ (exit 2, or exit 0 + `{"decision":"block","reason"}`) |
 | `PostToolUse` | After a tool finishes | ❌ (cannot block — post-execution) |
-| `PermissionRequest` | When a permission decision is needed | ✅ |
-| `UserPromptSubmit` | When the user submits a message | ❓ (overview page marks it blockable; the dedicated lifecycle-hooks page documents no blocking behavior for it — unconfirmed) |
-| `Stop` | When the agent wants to stop | ✅ |
-| `SessionStart` | When a session begins | ❌ (cannot block — lifecycle event) |
-| `SessionEnd` | When a session ends | ❌ (cannot block — lifecycle event) |
+| `PermissionRequest` | When a permission decision is needed | ✅ (`{"decision":"approve"}` approves) |
+| `UserPromptSubmit` | When the user submits a message | ❓ (official docs describe only adding context; no blocking behavior documented) |
+| `Stop` | When the agent wants to stop | ✅ (`block` keeps it working; docs warn this can loop) |
+| `PreCompact` | Before context compaction (CLI only; `context_usage_percent`, `context_tokens`, `context_window_size` on stdin) | ❓ (no blocking behavior documented) |
 | `PostCompaction` | After context compaction (summary on stdin) | ❌ (cannot block — post-execution) |
+| `SessionStart` | When a session begins (`startup` / `resume`) | ✅ locally: "a `block` decision refuses the session"; ignored in cloud sessions unless it is an org `blocking` hook |
+| `SessionTitle` | When the generated title is ready (not in cloud) | ❌ (sets `hookSpecificOutput.sessionTitle`) |
+| `SessionEnd` | When a session ends (not in cloud) | ❌ (cannot block — lifecycle event) |
 
 ### Configuration Format
 
@@ -98,6 +100,10 @@ Standalone file (`.devin/hooks.v1.json`) — top-level keys are event names:
 ```
 
 When embedded in `.devin/config.json` (project) or `~/.config/devin/config.json` (global), the hooks object nests under a `"hooks"` key.
+
+`timeout` is in **seconds**; the docs give no default. The matcher is a regex on `tool_name`; empty or omitted matches all tools.
+
+**Claude Code hooks are loaded too.** By default (`read_config_from.claude`, on unless disabled in user config) Devin also reads hooks from `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude.json`, `~/.claude/settings.json` and `~/.claude/settings.local.json`. Devin's shell tool is `exec`, not `Bash`; whether a Claude-style `"matcher": "Bash"` is mapped to `exec` is not documented (❓), so a guard imported this way may never fire. Match `exec` explicitly.
 
 ### Hook Types
 
@@ -131,7 +137,7 @@ When embedded in `.devin/config.json` (project) or `~/.config/devin/config.json`
 { "decision": "block", "reason": "Destructive command blocked by policy" }
 ```
 
-Valid `decision` values: `"approve"`, `"block"`. (Docs do not document a `"deny"` value — ❓ if one exists.)
+Valid `decision` values: `"approve"`, `"block"`. (Docs do not document a `"deny"` value — ❓ if one exists; use `"block"`.) `hookSpecificOutput` (tagged with `hookEventName`) carries `additionalContext` (UserPromptSubmit, SessionStart, PostToolUse), `updatedInput` (PreToolUse) and `sessionTitle` (SessionTitle); a `permissionDecision` inside it is not documented.
 
 ### Exit Code Behavior
 
@@ -139,7 +145,10 @@ Valid `decision` values: `"approve"`, `"block"`. (Docs do not document a `"deny"
 |------|---------|
 | `0` | Continue — stdout parsed as JSON if present |
 | `2` | Block action |
-| Other | Error logged; execution continues |
+| Other | Error logged; execution continues (fails open) |
+| Timeout / unreadable output | Logged as an error; does not block (fails open) |
+
+No fail-closed switch is documented. A crashing or slow guard lets the tool run.
 
 ### Environment Variables
 
@@ -161,24 +170,28 @@ Run `/hooks` slash command inside Devin CLI to list all active hooks and their s
     }
   },
   "permissions": {
-    "allow": ["Bash(git *)", "Read(**)"],
-    "deny": ["Bash(rm -rf *)"]
+    "allow": ["Exec(git)", "Read(src/**)"],
+    "deny": ["Exec(rm)"]
   }
 }
 ```
 
 ## Built-in Tools
 
+Names as they appear in hook `tool_name` (lifecycle-hooks reference; the exact set varies by mode, model and integrations):
+
 | Tool | Description |
 |------|-------------|
-| `Bash` | Execute shell commands |
-| `Read` | Read files |
-| `Write` | Write files |
-| `Edit` | Apply edits |
-| `Glob` | File search by pattern |
-| `Grep` | Text search in files |
-| `WebFetch` | Fetch URLs |
-| `WebSearch` | Web search |
+| `exec`, `get_output`, `write_to_process`, `kill_shell` | Shell |
+| `read`, `write`, `edit`, `apply_patch`, `notebook_read`, `notebook_edit` | Files |
+| `grep`, `glob` | Search |
+| `webfetch` | Fetch URLs |
+| `ask_user_question`, `todo_write`, `exit_plan_mode` | Interaction and planning |
+| `skill`, `run_subagent`, `read_subagent` | Skills and subagents |
+| `request_scope` | Permissions |
+| `mcp_list_servers`, `mcp_list_tools`, `mcp_call_tool`, `mcp_read_resource`, `mcp__<server>__<tool>` | MCP |
+
+Permission rules use scopes, not tool names: `Read(glob)`, `Write(glob)`, `Exec(prefix)`, `Fetch(pattern)`. Claude-style `Bash(...)` rules are not documented.
 
 ## MCP Support
 
@@ -194,7 +207,7 @@ name: skill-name
 description: What this skill does
 subagent: true
 model: claude-opus-4
-allowed-tools:
+allowed-tools:   # ❓ hook payloads use exec/read; whether skills accept these Claude-style names was not re-checked 2026-12-15
   - Bash
   - Read
 triggers:
@@ -214,9 +227,18 @@ Skill instructions here.
 
 Custom subagent profiles in `.devin/agents/` with distinct system prompts, tool access, and model selection.
 
+## Devin Desktop and Devin Local (formerly Windsurf)
+
+Windsurf was renamed **Devin Desktop** on 2026-06-02 ([announcement](https://devin.ai/blog/windsurf-is-now-devin-desktop)). The old Windsurf Cascade hooks page now redirects to Devin docs. Two hook surfaces exist, and which one a given install uses is ❓:
+
+- **Cascade hooks** in `hooks.json`, with `pre_*` / `post_*` events; exit 2 blocks a `pre_*` action ([docs](https://docs.devin.ai/desktop/cascade/hooks)).
+- **Devin Local** reads a system `hooks.json` and "runs the same architecture as Devin CLI" ([FAQ](https://docs.devin.ai/desktop/devin-desktop-faq)). If so, the contract on this page applies.
+
+Test with a deny-everything hook before relying on either. Checked 2026-12-15.
+
 ## Notes
 
-- `hooks.v1.json` format mirrors Claude Code hooks — hooks from Claude Code projects often work directly.
+- `hooks.v1.json` format mirrors Claude Code hooks, but tool names differ (`exec`, `read`, `edit`), so Claude matchers such as `Bash` or `Edit` need rewriting (❓ whether Devin maps them).
 - `config.local.json` pattern allows personal overrides without committing credentials.
 - User-level config at `~/.config/devin/` applies across all projects.
 - Background auto-updates on macOS/Linux: new releases download while Devin runs; next invocation picks up the latest version. Homebrew users must upgrade manually via `brew upgrade devin`.
@@ -227,8 +249,9 @@ Custom subagent profiles in `.devin/agents/` with distinct system prompts, tool 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | CLI docs (main) | https://docs.devin.ai/cli | 2026-07-23 | [official] |
-| Hooks overview | https://docs.devin.ai/cli/extensibility/hooks/overview | 2026-07-23 | [official] |
-| Lifecycle hooks (event list, stdin fields, PostCompaction) | https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks | 2026-07-23 | [official] |
+| Hooks overview (10 events, exit codes, timeouts/unreadable output don't block, seconds timeout, `.claude/` loading, `exec` matcher) | https://docs.devin.ai/cli/extensibility/hooks/overview | 2026-12-15 | [official] |
+| Lifecycle hooks (event list, stdin fields, SessionStart/Stop block, PreCompact, SessionTitle, tool names) | https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks | 2026-12-15 | [official] |
+| Permissions (`Exec`/`Read`/`Write`/`Fetch` scopes) | https://docs.devin.ai/cli/reference/permissions.md | 2026-12-15 | [official] |
 | Stable changelog | https://docs.devin.ai/cli/changelog/stable | 2026-07-23 | [official] |
 | Unofficial PyPI package (NOT official) | https://pypi.org/project/devin-cli/ | 2026-07-23 | [third-party] |
 | Unofficial PyPI source (NOT official) | https://github.com/revanthpobala/devin-cli | 2026-07-23 | [third-party] |

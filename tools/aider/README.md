@@ -2,6 +2,8 @@
 
 > AI pair programming in your terminal — chat with LLMs to edit code in your local Git repository.
 
+> **Status: 💤 Dormant.** There has been no release since 0.86.2 (2026-02-12) and no commit since 2026-05-22. The repo is not archived and there is no sunset notice; it still sees about 54k PyPI downloads a week. Sources: [PyPI](https://pypi.org/project/aider-chat/), [repo](https://github.com/Aider-AI/aider), checked 2026-12-15.
+
 **Vendor:** Aider-AI | **License:** Apache 2.0 | **Runtime:** Python (LiteLLM)
 
 ## Links
@@ -82,7 +84,7 @@ Aider does not feature a native pre/post tool use hook system like Claude Code o
 - **Skip pre-commit:** Aider runs with `--no-verify` by default to avoid triggering slow pre-commit git hooks during auto-commits.
 - **Commit messages:** Automatically generates descriptive commit messages based on the diffs (similar to `commit-msg` hooks).
 
-> **Warning — pre-commit hooks are SKIPPED by default:** Because aider passes `--no-verify` to every auto-commit, any pre-commit hooks your project relies on — including security scanners, secret detectors, linters, and quality gates — will NOT run during aider's commits. If your workflow depends on pre-commit hooks for safety or compliance, either disable auto-commits (`--no-auto-commits`) and commit manually, or set `--verify` in your `.aider.conf.yml` to re-enable hook execution at the cost of slower commits.
+> **Warning — pre-commit hooks are SKIPPED by default:** Because aider passes `--no-verify` to every auto-commit, any pre-commit hooks your project relies on — including security scanners, secret detectors, linters, and quality gates — will NOT run during aider's commits. If your workflow depends on pre-commit hooks for safety or compliance, either disable auto-commits (`--no-auto-commits`) and commit manually, or pass `--git-commit-verify` (YAML: `git-commit-verify: true`; default `false`) to re-enable hook execution at the cost of slower commits.
 
 ### Functional Quality Gates (Lint/Test)
 
@@ -208,6 +210,6 @@ Aider is designed as a single-agent pair programmer and does not support autonom
 | Coding conventions | https://aider.chat/docs/usage/conventions.html | 2026-06-13 | [official] |
 | Configuration options | https://aider.chat/docs/config/options.html | 2026-06-13 | [official] |
 | YAML configuration reference | https://aider.chat/docs/config/aider_conf.html | 2026-06-13 | [official] |
-| Git integration & hooks | https://aider.chat/docs/git.html | 2026-06-13 | [official] |
+| Git integration & hooks (`--no-verify` default, `--git-commit-verify` flag) | https://aider.chat/docs/git.html | 2026-12-15 | [official] |
 | Hooks request issue | https://github.com/Aider-AI/aider/issues/2045 | — | [github] |
 | lint-cmd examples request | https://github.com/Aider-AI/aider/issues/909 | — | [github] |

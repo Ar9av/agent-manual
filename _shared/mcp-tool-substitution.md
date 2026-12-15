@@ -115,10 +115,12 @@ after applying either flag rather than assuming allowlist-implies-safe.
 **MCP tool naming is not standardized** even among the tools that copy Claude Code's `mcp__server__tool`
 shape (Codex CLI, jcode, DeepSeek Harness, Kimi Code, Devin CLI per docs). Others use a single underscore
 (Gemini CLI, Crush, OpenCode, Kilo Code), replace hyphens with underscores in both segments
-(Amp), use a triple underscore (Factory Droid), skip prefixing entirely and pass the raw MCP tool name
+(Amp), use a triple underscore (Factory Droid: its own name is `<server>___<tool>`, which hook payloads report and
+hook regexes are tested against, so `mcp__.*` selects nothing; only an exact-name matcher also accepts the
+Claude-style alias `mcp__<server>__<tool>`), skip prefixing entirely and pass the raw MCP tool name
 through (Continue CLI, Cursor CLI, OpenHands), or route everything through a generic wrapper tool instead
 of exposing individually-named tools at all (Pi Agent's default `mcp` proxy tool, Auggie's
-`find-tool`/`execute-tool` pair, Antigravity's `mcp(server/tool)` policy-pattern selector, and — live-confirmed,
+`find-tool`/`execute-tool` pair, Antigravity's `mcp(server/tool)` policy-pattern selector (in hook payloads a default lazy-loaded MCP call arrives as `call_mcp_tool`, with `ServerName`/`ToolName` inside `args`; an `"eager": true` server's tools arrive as `mcp_<server>_<tool>`, so match `call_mcp_tool|mcp_.*`), and — live-confirmed,
 correcting a prior naming-shape guess — Grok Build's `search_tool`/`use_tool` pair, where the qualified
 `server__tool` name only ever appears as an argument value passed to `use_tool`, never as a model-facing
 tool name in its own right). A
@@ -161,3 +163,5 @@ about the tools themselves.
 | Qwen Code | `@qwen-code/qwen-code@0.21.14` (npm, live install + `--debug` session logs) | 2026-08-19 | Scope-based pending-approval gate, `~/.qwen/mcpApprovals.json` hash-bound store, `--exclude-tools` config write, live yolo-vs-default gate behavior |
 | Qwen Code | https://github.com/QwenLM/qwen-code/issues/6131 (closed, fix in PR #6177) | 2026-08-19 | `--yolo` doesn't cover new-MCP-server-startup confirmation — confirmed fixed live in 0.21.14 |
 | QM | https://github.com/yc-software/qm (main branch, live-run via `scripts/dev-instance.sh` — local Docker, mock harness, no cloud account) | 2026-08-19 | Admin-only registration (REST-only, not even wired into the Admin web UI), additive-only tools, live approval-gate stall |
+| Factory Droid | https://docs.factory.com/harness/hooks | 2026-12-15 | Droid MCP tool name is `<server>___<tool>`; regex matchers test that form; exact matcher also accepts `mcp__<server>__<tool>` [official] |
+| Google Antigravity | https://antigravity.google/docs/hooks/ | 2026-12-15 | Lazy MCP calls are `call_mcp_tool`; eager ones `mcp_<server>_<tool>` [official] |

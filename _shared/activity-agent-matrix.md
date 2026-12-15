@@ -147,19 +147,19 @@ Which hook events fire for each agent activity:
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid |
 |---|---|---|---|---|---|---|
 | Any tool use | PreToolUse / PostToolUse | PreToolUse / PostToolUse | BeforeTool / AfterTool | PreToolUse / PostToolUse | PreToolUse / PostToolUse | PreToolUse / PostToolUse |
-| Shell command specifically | PreToolUse(Bash) | PreToolUse(shell) | BeforeTool(run_shell_command) / beforeShellExecution | PreToolUse(shell) | PreToolUse(Shell) | PreToolUse(Execute) |
-| File read specifically | PreToolUse(Read) | PreToolUse(read_file) | BeforeTool(read_file) / beforeReadFile | PreToolUse(read) | PreToolUse(ReadFile) | PreToolUse(Read) |
-| File write/edit | PreToolUse(Write/Edit) | PreToolUse(write_file) | BeforeTool(write_file) / afterFileEdit | PreToolUse(write) | PreToolUse(WriteFile) | PreToolUse(Create/Edit) |
-| MCP tool use | PreToolUse | PreToolUse | BeforeMCPExecution | PreToolUse(@mcp) | PreToolUse | PreToolUse(mcp__*) |
-| Prompt submitted | — | UserPromptSubmit | BeforeAgent | UserPromptSubmit | UserPromptSubmit | UserPromptSubmit |
-| LLM call | — | — | BeforeModel / AfterModel | — | — | — |
+| Shell command specifically | PreToolUse(Bash) | PreToolUse(Bash) (shell and `exec_command` both match as `Bash`) | BeforeTool(run_shell_command) | PreToolUse(shell) | PreToolUse(Bash) | PreToolUse(Execute) |
+| File read specifically | PreToolUse(Read) | PreToolUse(Bash) (reads go through the shell; PreToolUse covers Bash, `apply_patch`, MCP) | BeforeTool(read_file) | PreToolUse(read) | PreToolUse(ReadFile) ❓ | PreToolUse(Read) |
+| File write/edit | PreToolUse(Write/Edit) | PreToolUse(apply_patch) | BeforeTool(write_file) / BeforeTool(replace) | PreToolUse(write) | PreToolUse(WriteFile) ❓ | PreToolUse(Create/Edit) |
+| MCP tool use | PreToolUse | PreToolUse | BeforeTool(`mcp_<server>_<tool>`) | PreToolUse(@mcp) | PreToolUse | PreToolUse(`<server>___.*`) (regex is tested against the Droid name; `mcp__.*` matches nothing) |
+| Prompt submitted | UserPromptSubmit | UserPromptSubmit | BeforeAgent | UserPromptSubmit | UserPromptSubmit | UserPromptSubmit |
+| LLM call | — | PreModelRequest / PostModelRequest (diagnostic only) | BeforeModel / AfterModel | — | — | — |
 | Tool selection | — | — | BeforeToolSelection | — | — | — |
 | Context compacted | PreCompact | PreCompact | PreCompress | — | PreCompact/PostCompact | PreCompact |
 | Agent turn ends | Stop | Stop | AfterAgent | Stop | Stop | Stop |
-| Subagent spawned | — | SubagentStart | — | — | SubagentStart | — |
+| Subagent spawned | SubagentStart | SubagentStart | — | — | SubagentStart | — |
 | Subagent ends | SubagentStop | SubagentStop | — | — | SubagentStop | SubagentStop |
-| Session starts | — | SessionStart | SessionStart | AgentSpawn | SessionStart | SessionStart |
-| Session ends | — | — | SessionEnd | — | SessionEnd | SessionEnd |
+| Session starts | SessionStart | SessionStart | SessionStart | AgentSpawn | SessionStart | SessionStart |
+| Session ends | SessionEnd | SessionEnd | SessionEnd | — | SessionEnd | SessionEnd |
 | File saved (IDE) | — | — | — | File Save (IDE) | — | — |
 | File created (IDE) | — | — | — | File Create (IDE) | — | — |
 | File deleted (IDE) | — | — | — | File Delete (IDE) | — | — |
@@ -181,7 +181,9 @@ Not all hooks listed above can block execution. Post-tool hooks that **can** blo
 | Factory Droid | PostToolUse | ⚠️ Partial | stderr shown to Droid; tool already ran |
 | OpenClaw | after_tool_call | ❌ | Inspect only (gateway plugin hook) |
 
-All Pre/Before tool hooks support blocking via exit code 2 (or equivalent) for all agents listed in this matrix.
+All Pre/Before tool hooks in this table can block, but **exit 2 is not portable**: Codex blocks on exit 2 only when stderr is non-empty, Kimi and Factory Droid deny with JSON only when it is nested under `hookSpecificOutput`, and outside this table Antigravity ignores exit 2 (fails open), Copilot CLI denies on any non-zero exit without passing a reason, and Cursor discards stdout JSON on exit 2. Prefer each agent's JSON deny at exit 0. See [hook-engineering §3](../hook-engineering/README.md#3-deny-and-failure-matrix).
+
+> Kimi Code tool names: the Kimi tool page lists `Bash`/`Read`/`Write`, while `agent-tools-hooks-config.md` lists `Shell`/`ReadFile`/`WriteFile`. The shell matcher is `Bash` per the official hooks example; the file-tool names are marked ❓ until re-checked.
 
 ## Sources
 
@@ -201,3 +203,9 @@ Activity capability data is sourced from primary docs where available. Community
 | Pi Agent | https://github.com/earendil-works/pi | 2026-06-26 | [github] | MCP and subagent support are extension-backed, not built-in |
 | Google Antigravity | https://antigravity.google/docs | 2026-06-26 | [official] | Generally Available (GA), not Preview |
 | GitHub Copilot | https://code.visualstudio.com/docs/copilot/agents/overview | 2026-06-26 | [official] | |
+| Hooks by Activity: Claude Code events | https://code.claude.com/docs/en/hooks | 2026-12-15 | [official] | Filled `UserPromptSubmit`, `SubagentStart`, `SessionStart`, `SessionEnd` (35 events) |
+| Hooks by Activity: Codex events and `Bash` matcher | https://learn.chatgpt.com/docs/hooks | 2026-12-15 | [official] | 14 events; shell and `exec_command` match as `Bash`; PreToolUse covers Bash, `apply_patch`, MCP |
+| Hooks by Activity: Gemini CLI events | https://geminicli.com/docs/hooks/reference/ | 2026-12-15 | [official] | Removed Cursor event names wrongly placed in the Gemini column |
+| Hooks by Activity: Kimi Code shell matcher | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-15 | [official] | |
+| Hooks by Activity: Factory Droid MCP matcher | https://docs.factory.com/harness/hooks | 2026-12-15 | [official] | Droid MCP name is `<server>___<tool>` |
+| Exit-2 portability note | https://docs.factory.com/harness/hooks · https://antigravity.google/docs/hooks/ · https://docs.github.com/en/copilot/reference/hooks-reference · https://docs.grok.com/build/agents-window/hooks | 2026-12-15 | [official] | See `hook-engineering/README.md` §3 |

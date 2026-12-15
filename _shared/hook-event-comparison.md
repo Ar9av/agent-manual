@@ -32,7 +32,7 @@ A unified view of lifecycle hook events across all major agentic tools.
 | **After Shell Exec** | — | — | — | — | — | — | — | — | — | — | `afterShellExecution` | — | `AfterShellExecution` | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | **Todo Created/Completed** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | `TodoCreated` / `TodoCompleted` | — | — | — | — | — | — | — | — | — |
 
-> MiMo Code, Prime Agent, and Tau are excluded — all three ship no hook system at all (npm plugins, capability packages, and `tau install` extensions respectively). Codewhale's column is real but **TUI-scoped**: none of its events fire under `codewhale exec`, the CLI dispatcher, app-server, or ACP. oh-my-pi's column lists the one documented event name — its hooks are in-process TypeScript modules bound to a runtime event bus (`pi.on(...)`), not shell commands with an exit-code contract, and the docs publish no closed event list. Amp is excluded from this event-name matrix — it has no declarative hooks table, using a TypeScript Plugin API with lifecycle callbacks (`session.start`, `tool.call`, `tool.result`, `agent.start`, `agent.end`) instead. Warp is excluded — no documented hook/lifecycle-event system was found. Continue CLI's event list is not yet published on its official docs site (three open GitHub issues track the gap); it was reconstructed from CLI source (`[github]`-labeled), so entries marked (❓) are inferred from source rather than confirmed in docs.
+> Prime Agent is excluded: it ships no hook system. MiMo Code and Tau are also left out of this event-name matrix. MiMo's OpenCode-style plugin hooks exist only in source and are undocumented. Tau's hooks are in-process Python (`tool_call` with `block=True`; a crashing handler blocks), with no shell-command contract. See their tool pages (re-checked 2026-12-15). Codewhale's column is real but **TUI-scoped**: none of its events fire under `codewhale exec`, the CLI dispatcher, app-server, or ACP. oh-my-pi's column lists the one documented event name — its hooks are in-process TypeScript modules bound to a runtime event bus (`pi.on(...)`), not shell commands with an exit-code contract, and the docs publish no closed event list. Amp is excluded from this event-name matrix — it has no declarative hooks table, using a TypeScript Plugin API with lifecycle callbacks (`session.start`, `tool.call`, `tool.result`, `agent.start`, `agent.end`) instead. Warp is excluded — no documented hook/lifecycle-event system was found. Continue CLI's event list is not yet published on its official docs site (three open GitHub issues track the gap); it was reconstructed from CLI source (`[github]`-labeled), so entries marked (❓) are inferred from source rather than confirmed in docs.
 
 ## OpenCode Event Matrix
 
@@ -63,7 +63,7 @@ OpenCode uses dot-namespaced event names in its plugin SDK:
 | Devin CLI | Exit code `2` in `PreToolUse` | `exit 2` |
 | Cursor | Exit code `2` or flat JSON `permission` in `preToolUse` | `exit 2`, or `exit 0` + `{"permission":"deny","user_message":"...","agent_message":"..."}` |
 | Aider | ❌ No hook system | N/A |
-| Trae | ❌ No hook system | N/A (use MCP) |
+| Trae | Exit code `2` or nested JSON deny in `PreToolUse` (`.trae/hooks.json`) | `exit 2` (stderr to the model), or exit 0 + `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`; other exit codes fail open |
 | OpenCode | Throw inside `tool.execute.before` (V1) / `ctx.tool.hook("execute.before")` (V2) | `throw new Error("...")`; no `{ block: true }` return is documented |
 | GitHub Copilot | stdout JSON or non-zero exit in `preToolUse` | `{"permissionDecision":"deny","permissionDecisionReason":"..."}` (flat); any non-zero exit (incl. `2`) or crash also denies; timeouts fail open |
 | Google Antigravity | stdout JSON decision at exit `0` in `PreToolUse` | `exit 0` + `{"decision":"deny","reason":"..."}`; exit `2` / any non-zero exit is an execution failure and fails **open** |
@@ -82,7 +82,7 @@ OpenCode uses dot-namespaced event names in its plugin SDK:
 | MiMo Code | ❌ No hook system | N/A (npm plugins; `--pure` runs without external plugins) |
 | Prime Agent | ❌ No hook system | N/A (capability packages: extensions/skills/prompts/themes) |
 | Tau | ❌ No hook system | N/A (`tau install SOURCE` extensions) |
-| Azure SRE Agent | Exit code `2` or `{"decision":"block"}` stdout (`PostToolUse`); reject in `Stop` | `exit 2` (stderr = reason) or `{"decision":"block","reason":"..."}` / `{"ok":false,"reason":"..."}` |
+| Azure SRE Agent | **No pre-tool hook.** `PostToolUse` exit `2` or `{"decision":"block"}` only withholds the result, because the command has **already run**; reject in `Stop` | `exit 2` (stderr = reason) or `{"decision":"block","reason":"..."}` / `{"ok":false,"reason":"..."}` |
 
 See [hook-engineering/](../hook-engineering/) for the cross-agent deny/no-op/fail-mode matrix.
 
@@ -127,7 +127,7 @@ See [hook-engineering/](../hook-engineering/) for the cross-agent deny/no-op/fai
 | Devin CLI | JSON | `hooks.v1.json` |
 | Cursor | JSON | `hooks.json` (`.cursor/hooks.json` / `~/.cursor/hooks.json`, `"version": 1`) |
 | Aider | YAML | `.aider.conf.yml` (no hooks) |
-| Trae | Markdown | `project_rules.md` (no hooks) |
+| Trae | JSON (hooks) + Markdown (rules) | `.trae/hooks.json`, `project_rules.md` |
 | OpenCode | JSON + JS | `opencode.json` + plugin files |
 | Google Antigravity | JSON | `hooks.json` |
 | Amazon Q Developer CLI | JSON | Per-agent `cli-agents/*.json` |

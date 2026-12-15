@@ -57,26 +57,39 @@ Muse Code documents a first-class hook system under "Extending and automating" i
 
 ### Supported Events
 
+Re-checked 2026-12-15: the extending page now lists **17** events (it listed 12 on 2026-08-15). It still gives no per-event blocking table, exit-code contract or stdout JSON shape, so every "Can Block?" cell below is ❓ unless the page says it outright.
+
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `SessionStart` | Session begins | ❓ Not stated explicitly |
-| `UserPromptSubmit` | User submits a prompt | ❓ Not stated explicitly |
-| `PreToolUse` | Before a tool call runs | Likely — pre-action event |
-| `PermissionRequest` | An approval/permission check fires | Likely — pre-action event |
-| `PostToolUse` | After a tool call completes | ❓ Not stated explicitly |
-| `PreLLMCall` | Before a model call | Likely — pre-action event |
-| `PostLLMCall` | After a model call | ❓ Not stated explicitly |
-| `PreCompact` | Before context compaction | Likely — pre-action event |
-| `PostCompact` | After context compaction | ❓ Not stated explicitly |
-| `SubagentStart` | A subagent starts | ❓ Not stated explicitly |
-| `SubagentStop` | A subagent stops | ❓ Not stated explicitly |
-| `Stop` | Session/turn stops | ❓ Not stated explicitly |
+| `SessionStart` | Session begins | ❓ Not stated |
+| `UserPromptSubmit` | User submits a prompt | ❓ Not stated |
+| `PreToolUse` | Before a tool call runs | ❓ Not stated (docs say hooks can "block an action before it happens" without naming events) |
+| `PermissionRequest` | An approval/permission check fires | ❓ Not stated |
+| `PostToolUse` | After a tool call completes | ❓ Not stated |
+| `PostToolUseFailure` | A tool call fails or crashes | ❓ Not stated |
+| `PostToolBatch` | Once per committed batch of tool calls | ✅ Can block the batch with a reason, stop the turn, or add context (mechanism not given) |
+| `PreLLMCall` | Before a model call | ❓ Not stated |
+| `PostLLMCall` | After a model call | ❓ Not stated |
+| `PreCompact` | Before context compaction | ❓ Not stated |
+| `PostCompact` | After context compaction | ❓ Not stated |
+| `SubagentStart` | A subagent starts | ❓ Not stated |
+| `SubagentStop` | A subagent stops | ❓ Not stated |
+| `Notification` | The agent needs your approval | ❓ Not stated |
+| `Stop` | Session/turn stops | ❓ Not stated |
+| `StopFailure` | A turn ends in a final model failure (gets the failure category) | ❓ Not stated |
+| `SessionEnd` | Session ends | ❌ Observational: cannot block termination, inject context, or stop the session |
 
-12 named events total. Docs describe hooks as able to "enforce a check, format code, or block an action before it happens" — implying the `Pre*`/`PermissionRequest` events support blocking, but the page does not give an explicit per-event table of which ones can block or what exit code signals a block.
+A hook binds to exactly one event. Docs describe hooks as able to "enforce a check, format code, or block an action before it happens", but don't say which events can block or what signal does it.
+
+**Trust, sandbox and load errors (official, 2026-12-15):**
+- Hook commands run directly through your shell, **outside the sandbox and the approval system**; the only hardening is a cleared environment with a small allowlist.
+- Project hooks (`.muse/hooks.json`) run only after the folder is trusted. User hooks and managed hooks (`managed_hooks_path`) run with no extra trust step.
+- A malformed project or managed hooks file contributes **no handlers** and only prints a startup warning, so a typo silently disables a guard. A malformed user settings file fails settings validation. Unsupported events, matchers or handlers skip that entry with a warning.
+- Hooks load at session start. There is no `muse hooks` command; fix the file and start a new session.
 
 ### Hook Input JSON
 
-Each hook fixture has the shape:
+❓ From the 2026-08-15 fetch; not on the current (2026-12-15) extending page, which also lists no hook-testing command. Each hook fixture has the shape:
 ```json
 { "event": "PreToolUse", "stdin": {} }
 ```
@@ -89,6 +102,8 @@ Documented for `muse exec` (not necessarily identical for hook scripts, but the 
 - `1` — fails or is cancelled (including hitting `--max-model-steps`)
 - `2` — usage error
 - `130` / `143` — on `SIGINT` / `SIGTERM`
+
+❓ Hook exit codes are not documented (re-checked 2026-12-15). Don't assume Claude-style "exit 2 blocks": for `muse exec` itself, 2 means a usage error.
 
 ### Example Config
 
@@ -177,6 +192,7 @@ An append-only local event log records every model call, tool run, approval, and
 | Docs landing (installation, auth, nav structure) | https://dev.meta.ai/docs/muse-code | 2026-08-15 | [official] |
 | Configuration and context (settings.json, AGENTS.md/CLAUDE.md, memory system) | https://dev.meta.ai/docs/muse-code/configuration.md | 2026-08-15 | [official] |
 | Extending and automating (hooks, MCP, skills, subagents) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/extending.md | 2026-08-15 | [official] |
+| Extending and automating, re-checked (17 hook events, `SessionEnd` observational, `PostToolBatch` can block, hooks run outside sandbox, malformed project file loads no handlers) | https://dev.meta.ai/docs/muse-code/extending.md | 2026-12-15 | [official] |
 | Permissions and safety (approval modes, sandboxing) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/permissions.md | 2026-08-15 | [official] |
 | GitHub org (cookbook repos only, not Muse Code source) | https://github.com/meta-models | 2026-08-15 | [github] |
 | Meta ToS (policy center, linked from product page) | https://www.facebook.com/policies_center/ | 2026-08-15 | [official] |

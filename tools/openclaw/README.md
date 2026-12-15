@@ -106,7 +106,8 @@ my-hook/
 | `command:new` | `/new` command issued | `sessionEntry`, `previousSessionEntry`, `commandSource`, `workspaceDir`, `cfg` |
 | `command:reset` | `/reset` command issued | `sessionEntry`, `previousSessionEntry`, `commandSource`, `workspaceDir`, `cfg` |
 | `command:stop` | `/stop` command issued; user cancellation, not agent finalization | Same as above |
-| `command` | Any command event | Universal command context |
+| `command` | Family subscription matching all `command:*` actions (not a key core emits) | Universal command context |
+| `session:auto-reset` | Session automatically reset | ❓ payload not listed in this table |
 | `session:compact:before` | Before contexts compact | `messageCount`, `tokenCount` |
 | `session:compact:after` | After compaction completes | `compactedCount`, `summaryLength`, `tokensBefore`, `tokensAfter` |
 | `session:patch` | Session fields patched | Privileged patches, `sessionEntry`, `patch`, `cfg` |
@@ -120,6 +121,8 @@ my-hook/
 | `message:preprocessed` | Inbound media/link processed | Final enriched `bodyForAgent`, `from`, `channelId` |
 
 > **Replyable surfaces:** Only `command:*` and `message:received` support pushed replies via `event.messages`. Lifecycle-only events (`agent:bootstrap`, `session:*`, `gateway:*`, `message:sent`) ignore pushed messages.
+>
+> **No internal hook can block** (15 event keys, re-checked 2026-12-15). Message events are observation points, `agent:bootstrap` can only mutate `bootstrapFiles`, and the dispatcher catches and logs thrown errors and continues to later handlers. There is no cancellation signal or general timeout.
 
 #### Handler Interface (TypeScript)
 ```typescript
@@ -142,7 +145,7 @@ export default async function handler(event) {
 ---
 
 ### 2. Typed Plugin Hooks (In-Process Lifecycle Control)
-For blocking execution, rewriting inputs, or preventing actions (e.g., denying tool calls or modifying LLM prompts), OpenClaw uses **Typed Plugin Hooks** registered via the Plugin SDK (`api.on(...)`).
+For blocking execution, rewriting inputs, or preventing actions (e.g., denying tool calls or modifying LLM prompts), OpenClaw uses **Typed Plugin Hooks** registered via the Plugin SDK (`api.on(...)`). The current catalog has **43** typed hooks. The legacy `api.registerHook` API never invokes `before_tool_call`; registering it there only emits a warning, so a guard written that way fails open.
 
 Handlers run sequentially in descending priority order; same-priority hooks maintain registration order.
 
@@ -153,10 +156,11 @@ Handlers run sequentially in descending priority order; same-priority hooks main
 | `before_model_resolve` | Pre-session, before provider resolution AND before session messages load | ❌ No | Override provider/model; receives only current prompt and attachment metadata. Requires `allowConversationAccess: true` in non-bundled plugins. |
 | `agent_turn_prepare` | After queued injections are consumed, before prompt hooks | ❌ No | Add same-turn context before prompt build |
 | `before_prompt_build` | Post-session load (messages available), before model call | ❌ No | Inject dynamic `prependContext` or system prompts |
-| `before_agent_start` | Compatibility alias | ❌ No | Deprecated; prefer `before_model_resolve` and `before_prompt_build`. Requires `allowConversationAccess: true` in non-bundled plugins. |
-| `before_agent_run` | After prompt is finalized, before model submission | ✅ Yes | Inspect final prompt/messages; can block before submission |
+| `before_agent_start` | Compatibility alias | ❌ No | Deprecated; not in the 2026-12-15 hook catalog. Prefer `before_model_resolve` and `before_prompt_build`. |
+| `before_agent_run` | After prompt is finalized, before model submission | ✅ Yes | Inspect final prompt/messages; can block before submission. Throw or timeout (15 s) blocks the run |
+| `before_model_request` | Before a provider request is sent | ✅ Yes | Can withhold the request; throw or timeout (10 s) fails the request |
 | `before_agent_reply` | Before the LLM generation call | ✅ Yes | Can return synthetic reply or silence turn entirely |
-| `before_agent_finalize` | Agent finishes reasoning turn | ✅ Yes | Can inspect messages and request extra pass |
+| `before_agent_finalize` | Agent finishes reasoning turn | ❌ No | Can inspect messages and request another model pass; no veto |
 | `agent_end` | Final turn completed | ❌ No | Observation-only; inspect final message lists and metadata |
 | `heartbeat_prompt_contribution` | Heartbeat cycles only | ❌ No | Background monitors and lifecycle plugins |
 
@@ -173,23 +177,25 @@ Handlers run sequentially in descending priority order; same-priority hooks main
 
 | SDK Hook | When it fires | Can Block? | Notes |
 |----------|---------------|------------|-------|
-| `before_tool_call` | Before any agent tool executes | ✅ Yes | Rewrite arguments, block call (`{ block: true }`), or require approval |
+| `before_tool_call` | Before any agent tool executes | ✅ Yes | Rewrite `params`, block (`{ block: true, blockReason }`), or `requireApproval`. Throw or timeout (15 s) **blocks** the call |
 | `after_tool_call` | After tool completes execution | ❌ No | Observe tool results, errors, execution duration |
 | `resolve_exec_env` | Before exec tool invocations | ❌ No | Contribute environment variables |
-| `tool_result_persist` | Before tool result is written to transcript | ✅ Yes | Rewrite the assistant message produced from a tool result |
-| `before_message_write` | During in-progress message write | ✅ Yes | Inspect or block (rare usage) |
+| `tool_result_persist` | Before tool result is written to transcript | ❌ No | Sync rewrite of the persisted result; not a tool-execution veto |
+| `before_message_write` | During in-progress message write | ✅ Yes | Can block a transcript write (not the tool). Sync; errors are logged and ignored (fail open) |
 
 #### Message Hooks
 
 | SDK Hook | When it fires | Can Block? | Notes |
 |----------|---------------|------------|-------|
-| `inbound_claim` | Before inbound message is routed to agent | ✅ Yes | Claim a message before agent routing |
+| `before_channel_ingress` | Before inbound intake | ✅ Yes | Throw or timeout (15 s) refuses intake |
+| `inbound_claim` | Before inbound message is routed to agent | Claim | Claims the message for its owning plugin |
+| `channel_pairing_requested` | Channel pairing requested | ❌ No | Observe |
 | `message_received` | Inbound message received | ❌ No | Telemetry for incoming channels |
-| `message_sending` | Outbound message about to be sent | ✅ Yes | Rewrite outbound content or cancel delivery (`{ cancel: true }`) |
-| `reply_payload_sending` | Normalized reply payload before delivery | ✅ Yes | Mutate or cancel reply payloads |
+| `message_sending` | Outbound message about to be sent | ✅ Yes | Rewrite outbound content or cancel delivery (`{ cancel: true }`). A thrown or timed-out handler is logged and skipped (fails open) |
+| `reply_payload_sending` | Normalized reply payload before delivery | ✅ Yes | Mutate or cancel reply payloads. Failed handler is logged and skipped |
 | `message_sent` | Outbound message delivered | ❌ No | Observation-only; final delivery success or failure |
-| `before_dispatch` | Before channel handoff | ✅ Yes | Inspect or rewrite outbound dispatch |
-| `reply_dispatch` | Final reply-dispatch pipeline | ❌ No | Observation/participation hook; non-blocking |
+| `before_dispatch` | Before model dispatch | Claim | Claims the message before model dispatch |
+| `reply_dispatch` | Final reply-dispatch pipeline | Claim | Claims reply generation and dispatch |
 
 #### Session Hooks
 
@@ -200,6 +206,7 @@ Handlers run sequentially in descending priority order; same-priority hooks main
 | `before_compaction` | Before context compaction begins | ❌ No | Observe compaction trigger and token counts |
 | `after_compaction` | After compaction completes | ❌ No | Inspect compacted summaries |
 | `before_reset` | Session reset via `/reset` or programmatic call | ❌ No | Observe reset events |
+| `run_stopped` | A run stops | ❌ No | Observe |
 
 #### Subagent Hooks
 
@@ -207,7 +214,8 @@ Handlers run sequentially in descending priority order; same-priority hooks main
 |----------|---------------|------------|-------|
 | `subagent_spawned` | Subagent launches | ❌ No | Observe subagent launch and completion |
 | `subagent_ended` | Subagent completes | ❌ No | Resolved model/provider data |
-| `subagent_spawning` | Subagent spawn event | ❌ No | Deprecated compatibility hook; non-blocking |
+| `subagent_progress` | Subagent progress update | ❌ No | Observe |
+| `subagent_spawning` | Subagent spawn event | ❌ No | Deprecated compatibility hook; not in the 2026-12-15 catalog |
 | `subagent_delivery_target` | Subagent delivery routing | ❌ No | Compatibility hook for completion delivery routing |
 
 #### Lifecycle Hooks
@@ -216,12 +224,15 @@ Handlers run sequentially in descending priority order; same-priority hooks main
 |----------|---------------|------------|-------|
 | `gateway_start` | Gateway process starts | ❌ No | Global startup initialization; start plugin-owned services |
 | `gateway_stop` | Gateway process begins shutdown | ❌ No | Global cleanup sequence; clean up long-running resources |
-| `deactivate` | Gateway shutdown (deprecated alias) | ❌ No | Deprecated alias for `gateway_stop`; non-blocking |
+| `deactivate` | Gateway shutdown (deprecated alias) | ❌ No | Deprecated alias for `gateway_stop`; not in the 2026-12-15 catalog |
+| `cron_reconciled` | Cron state reconciled | ❌ No | Observe |
 | `cron_changed` | Gateway-owned cron lifecycle events | ❌ No | added, updated, removed, started |
-| `before_install` | Before skill or plugin installation | ✅ Yes | Prevent untrusted execution (`{ block: true }`) |
+| `before_install` | Before skill or plugin installation | ✅ Yes | Prevent untrusted execution (`{ block: true }`). Throw or timeout (15 s) blocks the install |
+| `skill_changed` | A skill changes | ❌ No | Observe |
 
 #### Hook Decision Rules
-- **Tool Guard (`before_tool_call`):** Returning `{ block: true }` immediately stops execution of lower-priority handlers and blocks the tool. Can also return `requireApproval` with title, description, severity, timeout behavior, and `onResolution` callback.
+- **Tool Guard (`before_tool_call`):** Returning `{ block: true, blockReason }` is terminal: it skips lower-priority handlers and blocks the tool. `{ block: false }` is treated as **no decision**, not an allow. The last returned `params` wins until an approval is requested; the first `requireApproval` (title, description, scope, severity, `timeoutMs`, `allowedDecisions`, `onResolution`) wins. Trusted tool policies registered with `api.registerTrustedToolPolicy(...)` run before ordinary `before_tool_call` hooks. The shell tool is **`exec`** (match `event.toolName === "exec"`; not `bash`).
+- **Gate failures and timeouts:** each gate handler has a default budget (`before_tool_call`, `before_agent_run`, `before_install`, `before_channel_ingress`: 15 s; `before_model_request`: 10 s), overridable per hook with `hooks.timeouts.<hookName>`. A throw or timeout in those gates **fails closed**. The timeout only ends the host's await; the handler keeps running.
 - **Install Guard (`before_install`):** Returning `{ block: true }` immediately cancels the installation.
 - **Message Outbound (`message_sending`):** Returning `{ cancel: true }` suppresses and cancels message delivery.
 - **`tool_result_persist`:** Tool result details are runtime metadata, not prompt content. Oversized details are replaced with a summary and `persistedDetailsTruncated: true` flag.
@@ -252,13 +263,15 @@ Three event streams bridge the runtime to clients:
 
 | Tool | Parameters | Description |
 |------|------------|-------------|
-| `bash` | `command` | Run terminal commands on the host |
-| `read_file` | `path` | Retrieve raw contents of files (text/images) |
-| `write_file` | `path`, `content` | Write or overwrite files in the workspace |
-| `edit_file` | `path`, `edits` | Apply targeted edits to a file |
-| `search` | `query`, `glob` | Find symbols and matches using ripgrep |
-| `web_fetch` | `url` | Retrieve HTML/Markdown from remote pages |
+| `exec` | `command` | Run shell commands on the host (live-verified: `event.toolName === "exec"`, `event.params.command`) |
+| `process` | ❓ | Manage running processes |
+| `read` | ❓ | Read files |
+| `write` | ❓ | Write or overwrite files |
+| `edit` | ❓ | Apply targeted edits to a file |
+| `web_search` / `web_fetch` | ❓ | Search the web / fetch a page |
 | `apply_patch` | `input` | Apply multi-file diff patches via unified patch block |
+
+Names from the official tools page (2026-12-15), which also lists `terminal`, `code_execution`, `browser`, `message`, `sessions_*`, `subagents`, `tool_search` and others. Earlier versions of this table said `bash`, `read_file`, `write_file`, `edit_file` and `search`; none of those is a built-in name, so a `before_tool_call` guard matching `bash` never fires.
 
 ### Tool Profiles
 
@@ -319,11 +332,10 @@ Agents and custom providers are declared in `openclaw.json` (JSON5). Multi-agent
     "developer-agent": {
       model: "claude-3-5-sonnet",
       system: "You are an expert fullstack software engineer.",
-      tools: ["bash", "read_file", "write_file", "apply_patch"],
-      hooks: {
-        // Configure active plugin hooks for this agent
-        before_tool_call: ["./hooks/read-only-guard.ts"]
-      }
+      tools: ["exec", "read", "write", "apply_patch"],
+      // No per-agent `hooks` key exists in the docs. Hook settings live under
+      // plugins.entries.<id>.hooks; a tool guard is an installed plugin that
+      // calls api.on("before_tool_call", ...).
     }
   }
 }
@@ -371,6 +383,12 @@ Installed with `openclaw plugins install ./test-hook-plugin` (confirmed `enabled
 |-------|-----|---------|-------|
 | Hooks Overview | https://docs.openclaw.ai/automation/hooks | 2026-06-26 | [official] |
 | Plugin Hooks Reference | https://docs.openclaw.ai/plugins/hooks | 2026-06-26 | [official] |
+| Plugin hook catalog (43 hooks, gate budgets, fail-closed gates) | https://docs.openclaw.ai/plugins/hooks/reference | 2026-12-15 | [official] |
+| `before_tool_call` policy (return shape, `block:false` = no decision, merge rules, `exec`) | https://docs.openclaw.ai/plugins/hooks/tool-policy | 2026-12-15 | [official] |
+| Plugin hooks overview (`plugins.entries.<id>.hooks`; no per-agent hooks key) | https://docs.openclaw.ai/plugins/hooks | 2026-12-15 | [official] |
+| Internal hook event types (15 keys, none can block) | https://docs.openclaw.ai/automation/hooks/event-types | 2026-12-15 | [official] |
+| Internal hooks (errors caught and logged; `registerHook` doesn't invoke `before_tool_call`) | https://docs.openclaw.ai/automation/hooks | 2026-12-15 | [official] |
+| Built-in tools (`exec`, `read`, `write`, `edit`, …) | https://docs.openclaw.ai/tools | 2026-12-15 | [official] |
 | `apply_patch` tool | https://docs.openclaw.ai/tools/apply-patch | 2026-06-26 | [official] |
 | CLI hooks commands | https://docs.openclaw.ai/cli/hooks | 2026-06-26 | [official] |
 | Configuration Reference | https://docs.openclaw.ai/gateway/configuration-reference | 2026-06-26 | [official] |

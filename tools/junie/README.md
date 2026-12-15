@@ -91,21 +91,25 @@ Note for this catalog: **`.junie/guidelines.md` is a legacy/deprecated path** as
 
 ## Hooks
 
-Junie CLI has a documented hook system (config-driven, similar in shape to Claude Code's). **Confirmed CLI-only**: the CLI hooks reference states hooks "are currently triggered from the interactive TUI host...and the batch host...ACP and server hosts do not yet invoke any hooks," and the JetBrains-IDE plugin docs make no mention of a hook system — treat hooks below as CLI-specific.
+Junie CLI has a documented hook system (config-driven, similar in shape to Claude Code's). **CLI-only**: hooks run in the CLI's interactive TUI and batch hosts; as of 2026-12-15 the ACP host also runs `SessionStart`, `PreToolUse` and `SessionEnd` (earlier docs said ACP and server hosts invoked no hooks). The JetBrains-IDE plugin docs make no mention of a hook system — treat hooks below as CLI-specific.
 
 Hooks are configured under a `"hooks"` key in `~/.junie/config.json` (or a file loaded via `--config-location`). **Project-local `.junie/config.json` hooks are ignored by default for security** — hooks must come from the user-scope/global config.
 
 ### Supported Events
 
+9 events (CLI hooks reference, 2026-12-15):
+
 | Event | When it fires | Can Block? | Hosts |
 |-------|---------------|-----------|-------|
-| `SessionStart` | Session begins (startup, resume, `/clear`, `/compact`) | ❌ (runs in background) | TUI, Batch |
+| `SessionStart` | Session begins (startup, resume, `/clear`, `/compact`) | ❌ (runs in background) | TUI, Batch, ACP |
+| `ModelResolve` | Selecting a model and optional effort for a workflow phase | ❌ (selects a model; last selection wins) | ❓ not listed |
 | `UserPromptSubmit` | User submits a prompt | ✅ | TUI only |
-| `PreToolUse` | Before a tool executes | ✅ | TUI, Batch |
-| `PermissionRequest` | Permission dialog is shown | ✅ | TUI, Batch |
-| `Stop` | Before a task submission is finalized | ✅ (`blockOnError`, up to a consecutive-block cap) | TUI, Batch |
+| `PreToolUse` | Before a tool executes | ✅ | TUI, Batch, ACP |
+| `PostToolUse` | Right after a tool call completes successfully (not after a failure, a hook block or a rejected prompt) | ❌ (`decision:"block"` or exit 2 only sends feedback; the tool already ran) | TUI, Batch |
+| `PermissionRequest` | Permission dialog is shown | ✅ (auto-deny) | TUI, Batch |
+| `Stop` | Before a task submission is finalized | ✅ (exit 2 or `decision:"block"`; up to a consecutive-block cap) | TUI, Batch |
 | `StopFailure` | An LLM/API call fails | ❌ (observability only) | TUI, Batch |
-| `SessionEnd` | Session terminates | ❌ (cannot block) | TUI, Batch |
+| `SessionEnd` | Session terminates | ❌ (cannot block) | TUI, Batch, ACP |
 
 ### Hook Input (stdin JSON)
 
@@ -131,21 +135,25 @@ Other events carry event-specific fields, e.g.:
   "additionalContext": "text injected for the model",
   "systemMessage": "message shown in the TUI",
   "continue": false,
-  "stopReason": "halt explanation",
-  "permissionDecision": "allow|deny"
+  "stopReason": "halt explanation"
 }
 ```
+
+To deny a `PreToolUse`, print top-level `{"decision":"deny","reason":"..."}` (`"block"` is equivalent) and exit 0, or exit 2. The docs do **not** document `permissionDecision` or a nested `hookSpecificOutput` deny for `PreToolUse` (`permissionDecision` appears only as an ignored field for async hooks; `hookSpecificOutput` only for `PostToolUse`), so a Claude-shaped deny should not be relied on.
 
 ### Exit Code Behavior
 
 | Code | Meaning |
 |------|---------|
 | `0` | Success; stdout JSON processed normally |
-| `2` | Explicit block (`PreToolUse`, `Stop`, `PermissionRequest`) |
-| Other | Logged as a warning; execution proceeds unless `blockOnError: true` |
-| Timeout exceeded | Hook process force-killed; logged/shown as an error |
+| `2` | Explicit block (`PreToolUse`, regardless of stdout; also `Stop`, `PermissionRequest`) |
+| Other | Logged as a warning; execution proceeds unless `blockOnError: true` (fails open) |
+| Timeout exceeded | Hook process force-killed; logged/shown as an error; blocks only with `blockOnError: true` |
+| Invalid JSON stdout | Treated as `additionalContext` (fails open); fails only with `strictJsonOutput: true` |
 
-Timeout defaults: 10s for `SessionStart`/`UserPromptSubmit`/`PermissionRequest`, 600s for `Stop`, 60s for `StopFailure`, 2s (total budget across matched entries) for `SessionEnd`. `Stop` hooks cap at 8 consecutive blocks per task (override via `JUNIE_STOP_HOOK_BLOCK_CAP`). Hooks support `"async": true` to run in the background without blocking the agent loop.
+**Fail-closed switches (Junie extensions):** `blockOnError: true` on a synchronous `PreToolUse` or `Stop` hook makes non-zero exits (other than 2), timeouts, launch/unexpected errors, configuration errors and strict-JSON violations block the tool (`PreToolUse`) or trigger a retry (`Stop`); it is ignored on other events. `strictJsonOutput: true` (default `false`) makes non-empty, non-object stdout a hook failure. Use both on a security gate.
+
+Timeout defaults (seconds): 10 for `SessionStart`/`ModelResolve`/`UserPromptSubmit`/`PreToolUse`/`PermissionRequest`, 600 for `Stop` and `PostToolUse`, 60 for `StopFailure`, 2 for `SessionEnd` (whose total budget across matched entries is capped at 10 s; `StopFailure`'s at 60 s). `Stop` hooks cap at 8 consecutive blocks per task (override via `JUNIE_STOP_HOOK_BLOCK_CAP`). Hooks support `"async": true` to run in the background without blocking the agent loop.
 
 ### Example Config
 
@@ -155,7 +163,7 @@ Timeout defaults: 10s for `SessionStart`/`UserPromptSubmit`/`PermissionRequest`,
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "~/.junie/hooks/check-bash-command.sh" }]
+        "hooks": [{ "type": "command", "command": "~/.junie/hooks/check-bash-command.sh", "blockOnError": true, "strictJsonOutput": true }]
       }
     ],
     "Stop": [
@@ -173,6 +181,8 @@ Timeout defaults: 10s for `SessionStart`/`UserPromptSubmit`/`PermissionRequest`,
   }
 }
 ```
+
+The docs use `"matcher": "Bash"` for the shell tool. They also mention `powershell` as a shell command in `tool_response.exit_code`; whether Windows sessions report `tool_name: "powershell"` is ❓, so a Windows guard should match `Bash|powershell`. Project `<project-root>/.junie/config.json` hooks load only when that file is passed with `--config-location`. Claude compatibility is partial: plugin `hooks/hooks.json` layout and `${CLAUDE_PLUGIN_ROOT}` expansion are supported; `.claude/settings.json` hooks are not documented as loaded.
 
 ---
 
@@ -275,7 +285,7 @@ Subagents are invoked **automatically** by the main agent matching task intent a
 | CLI quickstart / installation | https://junie.jetbrains.com/docs/junie-cli.html | 2026-08-15 | [official] |
 | CLI config.json reference | https://junie.jetbrains.com/docs/junie-cli-configuration.html | 2026-08-15 | [official] |
 | CLI MCP configuration | https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html | 2026-08-15 | [official] |
-| CLI hooks reference | https://junie.jetbrains.com/docs/junie-cli-hooks.html | 2026-08-15 | [official] |
+| CLI hooks reference (9 events incl. `ModelResolve`/`PostToolUse`, ACP hosts, top-level `decision` deny, exit 2, fail-open defaults, `blockOnError`, `strictJsonOutput`, seconds timeouts, `Bash`/`powershell`) | https://junie.jetbrains.com/docs/junie-cli-hooks.html | 2026-12-15 | [official] |
 | CLI custom subagents | https://junie.jetbrains.com/docs/junie-cli-subagents.html | 2026-08-15 | [official] |
 | Agent skills | https://junie.jetbrains.com/docs/agent-skills.html | 2026-08-15 | [official] |
 | IDE plugin overview / guidelines file | https://junie.jetbrains.com/docs/junie-ide-plugin.html | 2026-08-15 | [official] |

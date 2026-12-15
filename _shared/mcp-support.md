@@ -8,17 +8,17 @@ see `_shared/mcp-tool-substitution.md`.
 
 | Tool | MCP Support | Config Location | Notes |
 |------|-------------|----------------|-------|
-| Claude Code | ✅ Full | `.claude/mcp.json` | First-class support |
-| Codex CLI | ✅ Full | `config.toml` → `[mcp]` | |
+| Claude Code | ✅ Full | `.mcp.json` (project root) / `~/.claude.json` (user and local scope) | First-class support |
+| Codex CLI | ✅ Full | `~/.codex/config.toml` / `.codex/config.toml` (trusted projects) → `[mcp_servers.<id>]`, one table per server | Shared by the Codex CLI, IDE extension and desktop app |
 | Gemini CLI | ✅ Full | `settings.json` → `mcpServers` | Extensions can contribute servers |
 | Kiro | ✅ Full | `.kiro/settings/mcp.json` (workspace) / `~/.kiro/mcp.json` (user) → `mcpServers` | Live-verified 2026-08-19 (`_shared/mcp-tool-substitution.md`); formerly Amazon Q Developer CLI, same product rebranded |
-| Kimi Code | ✅ Full (registration path unconfirmed — see `_shared/mcp-tool-substitution.md`) | `config.toml` (settings, not `config.json`) + separate `mcp.json` → `mcpServers` (project: `.kimi-code/mcp.json`, user: `~/.kimi-code/mcp.json`, also reads Claude-style `.mcp.json`) | Live-tested 2026-08-19: none of the three documented `mcp.json` locations got a server connected in the current npm package version — open finding, may need the TUI's `/mcp-config` flow |
-| Factory Droid | ✅ Full | `settings.json` → `mcpServers` | |
-| OpenCode | ✅ Full | `opencode.json` → `mcp.servers` | |
+| Kimi Code | ✅ Full (registration path unconfirmed — see `_shared/mcp-tool-substitution.md`) | Servers in `mcp.json` (project: `.kimi-code/mcp.json`, active only once the project is trusted; user: `~/.kimi-code/mcp.json`; ❓ also reads Claude-style `.mcp.json`). `config.toml` `[mcp]` holds only global defaults (timeouts, deferred loading). ❓ The official page does not name the top-level key (`mcpServers` assumed) | Live-tested 2026-08-19: none of the three documented `mcp.json` locations got a server connected in the current npm package version — open finding, may need the TUI's `/mcp-config` flow |
+| Factory Droid | ✅ Full | `~/.factory/mcp.json` (user) / `.factory/mcp.json` (project or ancestor folder) → `mcpServers` | Not `settings.json` |
+| OpenCode | ✅ Full | `opencode.json` → `mcp.servers` (V2) | V1 put server names directly under `mcp` |
 | Devin CLI | ✅ Full | `config.json` → `mcpServers` | |
 | Cursor | ✅ Full | `.cursor/mcp.json` | GUI toggle in Settings > Tools & MCP |
 | Hermes | ✅ Full | `cli-config.yaml` → `mcp_servers` | |
-| GitHub Copilot | ✅ Full | `.github/mcp.json` | Shared with VS Code |
+| GitHub Copilot | ✅ Full | CLI: `.mcp.json` or `.github/mcp.json` (project) / `~/.copilot/mcp-config.json` (user) | Project definitions win on a name clash. ❓ VS Code Chat uses its own MCP config; not re-checked here |
 | Pi Agent | ⚠️ Via 3rd-party extension | Requires the community `pi-mcp-adapter` package (no first-party MCP support) | Pi's own docs state "No MCP" is intentional; adapter reads `.mcp.json`/`~/.config/mcp/mcp.json` |
 | OpenClaw | ✅ Full | `config.yaml` → `mcpServers` | |
 | Trae | ✅ Full (v1.3.0+) | `.trae/mcp.json` | Added in v1.3.0 |
@@ -72,12 +72,12 @@ Most tools use a compatible JSON format:
 
 **Codex CLI (TOML):**
 ```toml
-[mcp.servers.my-server]
+[mcp_servers.my-server]
 command = "node"
 args = ["./mcp/server.js"]
 ```
 
-**OpenCode (nested):**
+**OpenCode V2 (nested; V1 omitted the `servers` level):**
 ```json
 {
   "mcp": {
@@ -155,3 +155,9 @@ In Cursor, use **Settings > Tools & MCP** to see all loaded servers and toggle i
 | jcode | https://jcode.sh/docs | 2026-08-15 | [official] |
 | Paseo | https://paseo.sh/docs/mcp | 2026-09-10 | [official] |
 | QM | https://github.com/yc-software/qm | 2026-08-15 | [github] |
+| Claude Code (`.mcp.json` / `~/.claude.json`) | https://code.claude.com/docs/en/mcp | 2026-12-15 | [official] |
+| Codex CLI (`[mcp_servers.<id>]`) | https://learn.chatgpt.com/docs/extend/mcp | 2026-12-15 | [official] |
+| Factory Droid (`mcp.json`) | https://docs.factory.com/cli/configuration/mcp | 2026-12-15 | [official] |
+| OpenCode (V2 `mcp.servers`; V1 direct children) | https://opencode.ai/docs/mcp-servers/ · https://opencode.ai/v1/docs/mcp-servers/ | 2026-12-15 | [official] |
+| GitHub Copilot CLI (`mcp-config.json`, project `.mcp.json` / `.github/mcp.json`) | https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference | 2026-12-15 | [official] |
+| Kimi Code (`mcp.json`, `config.toml` `[mcp]` defaults) | https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html | 2026-12-15 | [official] |

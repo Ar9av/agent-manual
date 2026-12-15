@@ -71,7 +71,7 @@ jcode also **reads (does not copy) Claude Code's and Codex CLI's config live** f
 
 ## Hooks
 
-jcode has a genuine, config-driven **lifecycle hook system** (documented in `docs/HOOKS.md`), separate from a **spawn hook** for controlling where headed terminal sessions open (`docs/SPAWN_HOOK.md`). This is a smaller, config-file-driven mechanism than Claude Code's hook system — five lifecycle events (one of which can block), plus a separate window/terminal-routing hook. Hooks run **external commands directly** (not through a shell) and communicate via environment variables + a JSON payload, not via stdin JSON matchers/arrays like Claude Code.
+jcode has a genuine, config-driven **lifecycle hook system** (documented in `docs/HOOKS.md`), separate from a **spawn hook** for controlling where headed terminal sessions open (`docs/SPAWN_HOOK.md`). This is a smaller, config-file-driven mechanism than Claude Code's hook system — eight lifecycle events (one of which can block; HOOKS.md, 2026-12-15), plus a separate window/terminal-routing hook. Hooks run **external commands directly** (not through a shell; the command line is parsed shell-style and `~/` is expanded) and communicate via environment variables + a JSON payload, not via stdin JSON matchers/arrays like Claude Code. There is no matcher: one command per event sees every tool, so filter on `JCODE_HOOK_TOOL_NAME` yourself.
 
 ### Supported Events
 
@@ -79,9 +79,12 @@ jcode has a genuine, config-driven **lifecycle hook system** (documented in `doc
 |-------|------|-----------|------|
 | `session_start` | Agent session becomes active (`create`/`attach`/`resume`) | ❌ | Observer (detached, fire-and-forget) |
 | `session_end` | Session closes normally | ❌ | Observer |
+| `turn_start` | Before model generation and the first tool call (`chat` and one-shot `run`) | ❌ | Observer (detached) |
 | `turn_end` | An agent turn completes | ❌ | Observer |
+| `pre_tool_transform` | Before a tool's input is validated and executed | ❌ (can replace the tool's JSON input; any failure leaves input unchanged) | Transformer (synchronous; `pre_tool_transform_timeout_ms`) |
+| `pre_tool` | Before every tool call | ✅ (exit 2, or exit 0 + deny JSON) | Gate (synchronous) |
 | `post_tool` | After every tool call | ❌ | Observer |
-| `pre_tool` | Before every tool call | ✅ (exit 2 blocks) | Gate (synchronous) |
+| `post_tool_feedback` | After every successful tool call | ❌ (stdout appended to the result the model sees) | Feedback (synchronous; `post_tool_feedback_timeout_ms`, default 10 s) |
 
 There is also a separate **spawn hook** (`[terminal] spawn_hook` in config, or `JCODE_SPAWN_HOOK` env var) that intercepts headed-window spawns (swarm agent spawn, resume-in-new-terminal, self-dev sessions, restart, jade relay) and lets an external program decide where the window/pane appears (tmux, kitty, zellij, etc.). It does not gate agent behavior — it only redirects window placement.
 
@@ -101,8 +104,10 @@ JCODE_HOOKS_DISABLED=1   # always set on hook-spawned processes (recursion guard
 
 ### Hook Output
 
-`pre_tool` (the only blocking hook) communicates via **exit code + stderr**, not stdout JSON:
-- Blocking a call returns the hook's stderr (trimmed, capped at 2000 chars) to the model as the tool error.
+`pre_tool` (the only blocking hook) communicates via **exit code + stderr**, and optionally one stdout JSON object on exit 0:
+- Blocking with exit 2 returns the hook's stderr (trimmed, capped at 2000 chars) to the model as the tool error.
+- On exit 0, Claude-style `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"..."}}` blocks, as does legacy top-level `{"decision":"block","reason":"..."}`. `permissionDecision:"ask"` **also blocks** ("requires user approval"; jcode has no interactive hook approval yet). `updatedInput`, `additionalContext` and `systemMessage` are also recognized. There is no JSON allow; exit 0 allows.
+- Non-JSON stdout is ignored, so exit-code-only scripts keep working (and malformed deny JSON on exit 0 **allows** the call).
 - Observer hooks (`turn_end`, `session_start`, `session_end`, `post_tool`) produce no structured output — they are fire-and-forget; failures are only logged.
 
 ### Exit Code Behavior
@@ -111,7 +116,9 @@ JCODE_HOOKS_DISABLED=1   # always set on hook-spawned processes (recursion guard
 |------|---------|
 | `0` | Allow the tool call (`pre_tool`) |
 | `2` | Block the tool call (`pre_tool` only); stderr returned to the model as the tool error |
-| Other / timeout / missing binary | **Fails open** — treated as "no policy," logged as a warning (deliberate design choice, not fail-closed) |
+| Other / timeout / missing binary / spawn error | **Fails open** — treated as "no policy," logged as a warning (deliberate design choice, not fail-closed; no fail-closed switch documented) |
+
+`pre_tool_timeout_ms` is in **milliseconds**, default 5000.
 
 ### Example Config
 
@@ -131,7 +138,7 @@ pre_tool_timeout_ms = 5000
 # ~/bin/jcode-tool-policy — pre_tool gate example
 input=$(cat)   # tool input JSON on stdin
 case "$JCODE_HOOK_TOOL_NAME" in
-  bash)
+  bash)   # HOOKS.md's own example matches `bash`; the shell tool name is not otherwise documented (❓)
     if grep -qE 'rm -rf /([^a-zA-Z]|$)|mkfs|dd if=' <<<"$input"; then
       echo "blocked: destructive shell command" >&2
       exit 2
@@ -141,7 +148,7 @@ esac
 exit 0
 ```
 
-Env var overrides (always win over config; empty value disables): `JCODE_HOOK_TURN_END`, `JCODE_HOOK_SESSION_START`, `JCODE_HOOK_SESSION_END`, `JCODE_HOOK_PRE_TOOL`, `JCODE_HOOK_POST_TOOL`, `JCODE_HOOK_PRE_TOOL_TIMEOUT_MS`.
+Env var overrides (always win over config; empty value disables): `JCODE_HOOK_TURN_START`, `JCODE_HOOK_TURN_END`, `JCODE_HOOK_SESSION_START`, `JCODE_HOOK_SESSION_END`, `JCODE_HOOK_PRE_TOOL`, `JCODE_HOOK_POST_TOOL`, `JCODE_HOOK_POST_TOOL_FEEDBACK`, `JCODE_HOOK_PRE_TOOL_TRANSFORM`, `JCODE_HOOK_PRE_TOOL_TIMEOUT_MS`, `JCODE_HOOK_POST_TOOL_FEEDBACK_TIMEOUT_MS`, `JCODE_HOOK_PRE_TOOL_TRANSFORM_TIMEOUT_MS`. Because an env var wins over config, anything that can set `JCODE_HOOK_PRE_TOOL=` (empty) in jcode's environment disables the gate.
 
 Separately, jcode ships an unrelated **"Safety System"** (status: *Design*, per `docs/SAFETY_SYSTEM.md`) for ambient/unattended mode — a two-tier (auto-allowed / requires-permission) action classifier with a `request_permission` tool, review queue, and notification dispatch (email/SMS/desktop/webhook/TUI). It is not a general hook mechanism and its consumer is currently only ambient mode; custom classification rules are configured under `[safety.rules]` in `config.toml`. ❓ Because docs mark this "Design" status, live behavior/completeness is unconfirmed.
 
@@ -226,7 +233,7 @@ jcode's multi-agent model is **swarm-based**, not a static subagent-definition f
 | Docs index | https://jcode.sh/docs | 2026-08-15 | [official] |
 | GitHub repo root (confirms MIT license, description, star count) | https://github.com/1jehuang/jcode | 2026-08-15 | [github] |
 | README (install, performance, memory, swarm, providers, MCP, browser) | https://raw.githubusercontent.com/1jehuang/jcode/master/README.md | 2026-08-15 | [github] |
-| Lifecycle Hooks reference | https://raw.githubusercontent.com/1jehuang/jcode/master/docs/HOOKS.md | 2026-08-15 | [github] |
+| Lifecycle Hooks reference (8 events, exit 2 / `permissionDecision` deny / legacy `decision:block`, `ask` blocks, fail-open, ms timeouts, env overrides) | https://raw.githubusercontent.com/1jehuang/jcode/master/docs/HOOKS.md | 2026-12-15 | [official] |
 | Spawn Hook reference | https://raw.githubusercontent.com/1jehuang/jcode/master/docs/SPAWN_HOOK.md | 2026-08-15 | [github] |
 | Safety System design doc | https://raw.githubusercontent.com/1jehuang/jcode/master/docs/SAFETY_SYSTEM.md | 2026-08-15 | [github] |
 | Swarm Architecture doc | https://raw.githubusercontent.com/1jehuang/jcode/master/docs/SWARM_ARCHITECTURE.md | 2026-08-15 | [github] |

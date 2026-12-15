@@ -110,10 +110,10 @@ Tools whose *only* function is control-flow inside the harness (ask-user, plan-m
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `bash` | `shell` | |
-| `read_file` | `file_read` | |
-| `write_file` | `file_write` | |
-| `edit_file` | `file_write` | targeted edits |
+| `exec` | `shell` | real `toolName` for shell (live-verified; `bash` never matches) |
+| `read` | `file_read` | |
+| `write` | `file_write` | |
+| `edit` | `file_write` | targeted edits |
 | `apply_patch` | `file_write` | multi-file unified diff |
 | `search` | `other:search` | ripgrep-backed |
 | `web_fetch` | `network` | |
@@ -198,7 +198,7 @@ No single canonical built-in-tools table is published (docs focus on hooks); inf
 | `session` | `other:session_meta` | |
 | `introspect` | `other:self_query` | |
 | `report` | `other:messaging` | files GitHub issues |
-| Hook matcher names: `fs_read`, `fs_write`, `execute_bash`, `use_aws` | (same as above) | internal names differ from the CLI's user-facing tool names |
+| Hook matcher names: `fs_read`, `fs_write`, `execute_bash`, `use_aws` (legacy); V3 matchers use categories such as `shell` | (same as above) | internal names differ from the CLI's user-facing tool names; `shell` works in both formats (2026-12-15) |
 
 **[attempted live-verify st3ve, mostly inconclusive]** `curl -fsSL https://cli.kiro.dev/install | bash` installs `kiro-cli` cleanly with no AWS Builder ID needed for the install itself (only for `kiro-cli chat`). `kiro-cli --help`/`--help-all` exposes no `tools list` equivalent. `strings` on the ~109MB binary found only `"name":"aws"` as a confirmed literal tool-name match — the rest of the table could not be confirmed or refuted statically (the binary likely negotiates its tool schema against the AWS backend at runtime rather than embedding it client-side). Left as doc-only/inferred pending an authenticated session, which this task's scope excludes.
 

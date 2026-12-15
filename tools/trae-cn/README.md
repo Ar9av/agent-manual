@@ -38,7 +38,7 @@ The `.trae/rules/` folder can also be placed in any project subdirectory to scop
 
 ## Hooks
 
-> **Update (2026-07-23):** Trae global's docs now show a native "Hooks" entry in the sidebar (see [Trae (Global) README](../trae/README.md#hooks)). Since Trae CN shares the same codebase, this likely also applies to Trae CN, but it was not independently confirmed on the CN docs portal during this audit — treat as ❓ pending verification, rather than assuming the old MCP-only workaround is still the only option.
+> **Update (2026-12-15):** Trae global now documents native command hooks: `~/.trae/hooks.json` / `.trae/hooks.json`, 6 events, deny via `hookSpecificOutput.permissionDecision:"deny"` or exit 2 on `PreToolUse`, shell tool name `RunCommand`, other exit codes fail open. Full details in [Trae (Global) README](../trae/README.md#hooks). docs.trae.ai also serves a Chinese translation of these pages, but ❓ the CN docs host (`docs.trae.cn`) returned HTTP 400 for every path tried on 2026-12-15, so whether the Trae CN build ships the same hooks is not confirmed from a CN-specific source.
 
 ## SOLO Mode
 
@@ -93,5 +93,6 @@ Additional providers configurable via custom model settings.
 | Add MCP servers | https://docs.trae.ai/ide/add-mcp-servers | 2026-07-23 | [official] — config format unchanged |
 | Models / custom models | https://docs.trae.ai/ide/models | 2026-07-23 | [official] — CN built-in model corrected from "Dola-Seed-2.0-Code" to **Doubao-Seed-2.0-Code** (the CN-branded name; "Dola" is the global-edition rebrand only), confirmed via Volcengine/TRAE CN forum posts |
 | Agent guide | https://docs.trae.ai/ide/agent | 2026-06-13 | [official] |
+| Hook configuration reference (global docs, includes zh translation) | https://docs.trae.ai/ide/hook-configuration-reference | 2026-12-15 | [official] — CN applicability ❓; `docs.trae.cn` returned HTTP 400 |
 | Trae v1.3.0 MCP + .rules release notes | https://traeide.com/news/6 | 2026-06-13 | [community] |
 | Doubao-Seed-2.0-Code CN launch confirmation | https://developer.volcengine.com/articles/7610263055960916014 | 2026-07-23 | [vendor-adjacent, Volcengine] — confirms CN naming "Doubao-Seed-2.0-Code" |

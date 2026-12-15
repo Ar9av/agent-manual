@@ -49,6 +49,10 @@ is not locked out; an environment variable set on the cloud environment flips
 that to a block (exit 2), so a failed setup script does not silently mean an
 unscreened agent.
 
+The `exit 2` in that fallback is Claude-shaped. It does not port: Antigravity ignores exit 2 (fails open),
+Codex blocks only when stderr is non-empty, and Copilot CLI denies on any non-zero exit. Use each agent's own
+deny shape; see [hook-engineering §3](../hook-engineering/README.md#3-deny-and-failure-matrix).
+
 ---
 
 ## Platform matrix
@@ -58,7 +62,7 @@ unscreened agent.
 | [Replicas](https://docs.replicas.dev/features/environments.md) | Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Pi, Kimi, others | Start hook (every boot) + warm hook (pool build) | App UI per environment, or `replicas.json` `startHook` in repo | **Home and repo both.** Stock CLI, normal `$HOME` | **Live on platform** |
 | [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web) | Claude Code | Setup script, runs as root, result snapshotted ~7 days | Environment dialog at claude.ai/code | **Repo `.claude/settings.json` and server-managed settings only.** "User-level settings stay on your machine" | Agent verified in stand-in; platform doc-only |
 | [Codex cloud](https://learn.chatgpt.com/docs/environments/cloud-environment) | Codex | Setup script + maintenance script, cached ≤12 h | Codex settings → Environments (UI only) | **Undocumented.** Cloud docs mention only `AGENTS.md`. See the Codex finding below | Agent verified in stand-in; platform doc-only |
-| [Cursor Cloud Agents](https://cursor.com/docs/cloud-agent/setup) | Cursor agent | `install` (build), `start` (every boot), `terminals` | `.cursor/environment.json` in repo | **Repo `.cursor/hooks.json`** plus dashboard team hooks. Not run during early read-only exploration turns | Doc-only |
+| [Cursor Cloud Agents](https://cursor.com/docs/cloud-agent/setup) | Cursor agent | `install` (build), `start` (every boot), `terminals` | `.cursor/environment.json` in repo | **Repo `.cursor/hooks.json`** plus dashboard team hooks. Not run during early read-only exploration turns. ❓ Repo `.claude/settings*.json` hooks: the Agents Window loads them by default, not documented for cloud agents | Doc-only |
 | [GitHub Copilot coding agent](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment) | Copilot | Job `copilot-setup-steps` | `.github/workflows/copilot-setup-steps.yml` | **Repo `.github/hooks/*.json` only.** `ask` is treated as deny | Doc-only |
 | [OpenHands Cloud](https://docs.openhands.dev/openhands/usage/customization/repository) | OpenHands | `.openhands/setup.sh`, every conversation | Repo | **Repo `.openhands/hooks.json`** (no documented global path) | Agent verified in stand-in; platform doc-only |
 | [Devin](https://docs.devin.ai/onboard-devin/environment/blueprint-reference.md) | Devin | Blueprint `initialize` / `maintenance`, at snapshot build, not per session | `.devin/blueprint.yaml`, org or repo level | Hooks are documented for the Devin **CLI**; nothing says they apply to cloud sessions | Doc-only |
@@ -192,7 +196,10 @@ the web documents: repo hooks load, user-level settings do not.
 | Codex cloud environments, internet access | https://learn.chatgpt.com/docs/environments/cloud-environment, https://learn.chatgpt.com/docs/cloud/internet-access | 2026-09-16 | [official] |
 | Codex hook trust records | `~/.codex/config.toml` on a machine with accepted hooks; `codex exec --help` | 2026-09-17 | [live-verified] |
 | Claude Code on the web | https://code.claude.com/docs/en/cloud-environments, https://code.claude.com/docs/en/claude-code-on-the-web | 2026-09-16 | [official] |
-| Cursor cloud agents | https://cursor.com/docs/cloud-agent/setup, https://cursor.com/docs/cloud-agent/network-access, https://cursor.com/docs/agent/hooks | 2026-09-16 | [official] |
-| Copilot coding agent | https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment, https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-firewall, https://docs.github.com/en/copilot/reference/hooks-configuration | 2026-09-16 | [official] |
+| Cursor cloud agents | https://cursor.com/docs/cloud-agent/setup, https://cursor.com/docs/cloud-agent/network-access | 2026-09-16 | [official] |
+| Cursor hooks (moved from `cursor.com/docs/agent/hooks`), Claude hook loading in the Agents Window | https://docs.grok.com/build/agents-window/hooks, https://docs.grok.com/build/agents-window/reference/third-party-hooks | 2026-12-15 | [official] |
+| Copilot coding agent | https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment, https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-firewall | 2026-09-16 | [official] |
+| Copilot hooks (replaces `hooks-configuration`) | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
+| Exit-2 portability note | https://antigravity.google/docs/hooks/, https://learn.chatgpt.com/docs/hooks, https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
 | Jules, Devin, Factory, Ona, Warp Oz | URLs in the matrix | 2026-09-16 | [official] |
 | Terragon, Amp, Kilo, OpenHands Cloud | URLs in the matrix | 2026-09-16 | [official, via search summary — page not fetched] |

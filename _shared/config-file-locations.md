@@ -15,11 +15,11 @@ Quick reference for where each agentic tool stores its configuration.
 | Devin CLI | `~/.config/devin/config.json` |
 | OpenCode | `~/.config/opencode/opencode.json` |
 | Factory Droid | `~/.factory/settings.json` |
-| Kimi Code | `~/.kimi-code/config.json` |
-| Cursor | `~/.cursor/settings.json` |
+| Kimi Code | `~/.kimi-code/config.toml` (+ `tui.toml`, `mcp.json`; `KIMI_CODE_HOME` relocates it) |
+| Cursor | `~/.cursor/settings.json` (hooks are in `~/.cursor/hooks.json`, not here) |
 | Trae | IDE Settings UI |
 | OpenClaw | `~/.openclaw/openclaw.json` |
-| GitHub Copilot | `~/.config/gh-copilot/config.json` |
+| GitHub Copilot | `~/.copilot/settings.json` (CLI; `config.json` there is app state only; `COPILOT_HOME` relocates it) |
 | Aider | `~/.aider.conf.yml` |
 | Google Antigravity | `~/.config/antigravity/config.toml` |
 | Amazon Q Developer CLI | `~/.aws/amazonq/cli-agents/` (per-agent JSON) |
@@ -61,7 +61,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Devin CLI | `config.json` + `hooks.v1.json` |
 | OpenCode | `opencode.json` |
 | Factory Droid | `.factory/settings.json` |
-| Kimi Code | `.kimi-code/config.json` |
+| Kimi Code | `.kimi-code/local.toml` (trusted workspaces only; cannot carry hooks) + `.kimi-code/mcp.json` |
 | Cursor | `.cursor/` directory |
 | Trae | `.trae/rules/project_rules.md` |
 | OpenClaw | `openclaw.json` |
@@ -95,15 +95,17 @@ Quick reference for where each agentic tool stores its configuration.
 
 | Tool | Path |
 |------|------|
-| Claude Code | `.claude/mcp.json` or via `settings.json` |
+| Claude Code | `.mcp.json` (project root) / `~/.claude.json` (user and local scope) |
+| Codex CLI | `~/.codex/config.toml` / `.codex/config.toml` (trusted projects) → `[mcp_servers.<id>]` |
 | Cursor | `.cursor/mcp.json` or `~/.cursor/mcp.json` |
 | Gemini CLI | `settings.json` (`mcpServers` key) |
 | Kiro | `.kiro/config.json` (`mcpServers` key) |
 | Devin CLI | `config.json` (`mcpServers` key) |
-| OpenCode | `opencode.json` (`mcp.servers` key) |
+| OpenCode | `opencode.json` (`mcp.servers` key in V2; V1 puts server names directly under `mcp`) |
+| Factory Droid | `~/.factory/mcp.json` / `.factory/mcp.json` (`mcpServers` key; not `settings.json`) |
 | Trae | `.trae/mcp.json` |
-| GitHub Copilot | `.github/mcp.json` |
-| Kimi Code | `config.json` (`mcpServers` key) |
+| GitHub Copilot | `.mcp.json` or `.github/mcp.json` (project) / `~/.copilot/mcp-config.json` (user, CLI) |
+| Kimi Code | `.kimi-code/mcp.json` (project) / `~/.kimi-code/mcp.json` (user); `config.toml` `[mcp]` holds only defaults |
 | Google Antigravity | `~/.gemini/config/mcp_config.json` or `~/.gemini/antigravity-cli/mcp_config.json` |
 | Amazon Q Developer CLI | Per-agent `mcpServers` field, or legacy `~/.aws/amazonq/mcp.json` / `.amazonq/mcp.json` |
 | Amp | `settings.json` (`amp.mcpServers` key) |
@@ -174,12 +176,19 @@ These paths are sourced directly from installer scripts and verified directories
 | Tool | Path | Type |
 |------|------|------|
 | Claude Code | `.claude/commands/` | Skills (Markdown) |
-| OpenCode | `.opencode/plugins/` | JS plugins |
+| Claude Code | `hooks` key in `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` | JSON hooks config |
+| Codex CLI | `~/.codex/hooks.json` or `[hooks]` in `~/.codex/config.toml`; `.codex/hooks.json` (trusted project) | JSON/TOML hooks config; each hook must be trusted by hash |
+| OpenCode | `.opencode/plugins/` (project) or `~/.config/opencode/plugins/` (global) | JS/TS plugins (V1 and V2); block by throwing |
 | Kiro | `.kiro/agents/` | Agent JSON |
 | Pi Agent | `~/.pi/agent/hook/` (global) or `./.pi/hook/` (project) | Shell hooks |
 | Factory Droid | `.factory/plugins/` | Plugins |
 | Factory Droid | `.factory/droids/` | Custom droids |
-| Cursor | `.cursor/rules/` | MDC rule files |
+| Factory Droid | `~/.factory/hooks.json` or `~/.factory/settings.json`; `.factory/hooks.json` or `.factory/settings.json` | JSON hooks config |
+| Kimi Code | `[[hooks]]` in `~/.kimi-code/config.toml` only | TOML hooks config; no project hook file |
+| Cursor | `.cursor/rules/` | MDC rule files (not hooks) |
+| Cursor | `~/.cursor/hooks.json` (global) or `.cursor/hooks.json` (project) | JSON hooks config (`"version": 1`); also loads hooks from `.claude/settings*.json` and `~/.claude/settings.json` |
+| GitHub Copilot | `~/.copilot/hooks/*.json` (user) or `.github/hooks/*.json` (project) | JSON hooks config; the CLI also reads repo `.claude/settings*.json` |
+| Google Antigravity | `~/.gemini/config/hooks.json` (global) or `.agents/hooks.json` (project) | JSON hooks config (not `settings.json`) |
 | OpenClaw | `hooks/` | Shell scripts |
 | Google Antigravity | `.agents/rules/` and `.agents/workflows/` | Declarative Rules/Workflows |
 | Amp | `.amp/plugins/*.ts` (project) or `~/.config/amp/plugins/*.ts` (global) | TypeScript Plugin API |
@@ -242,3 +251,16 @@ Files meant for personal settings that shouldn't be committed:
 | Paseo | https://paseo.sh/docs/configuration | 2026-09-10 | [official] |
 | QM | https://github.com/yc-software/qm | 2026-08-15 | [github] |
 | Azure SRE Agent | https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks | 2026-09-12 | [official] |
+| Claude Code (MCP: `.mcp.json` / `~/.claude.json`) | https://code.claude.com/docs/en/mcp | 2026-12-15 | [official] |
+| Claude Code (hooks) | https://code.claude.com/docs/en/hooks | 2026-12-15 | [official] |
+| Codex CLI (MCP: `[mcp_servers.<id>]`) | https://learn.chatgpt.com/docs/extend/mcp | 2026-12-15 | [official] |
+| Codex CLI (hooks files, trust) | https://learn.chatgpt.com/docs/hooks | 2026-12-15 | [official] |
+| Kimi Code (`config.toml`, `local.toml`, `mcp.json`) | https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html | 2026-12-15 | [official] |
+| Kimi Code (hooks user-level only) | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-15 | [official] |
+| Factory Droid (MCP `mcp.json`) | https://docs.factory.com/cli/configuration/mcp | 2026-12-15 | [official] |
+| Factory Droid (hooks files) | https://docs.factory.com/harness/hooks | 2026-12-15 | [official] |
+| OpenCode (V2 `mcp.servers`, V1 direct children) | https://opencode.ai/docs/mcp-servers/ · https://opencode.ai/v1/docs/mcp-servers/ | 2026-12-15 | [official] |
+| GitHub Copilot CLI (`~/.copilot/settings.json`, `mcp-config.json`, project `.mcp.json`/`.github/mcp.json`) | https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference | 2026-12-15 | [official] |
+| GitHub Copilot (hooks files) | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
+| Cursor (hooks files, Claude hook loading) | https://docs.grok.com/build/agents-window/hooks · https://docs.grok.com/build/agents-window/reference/third-party-hooks | 2026-12-15 | [official] |
+| Google Antigravity (hooks in `hooks.json`) | https://antigravity.google/docs/hooks/ | 2026-12-15 | [official] |

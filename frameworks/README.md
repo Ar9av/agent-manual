@@ -2,7 +2,7 @@
 
 Sourced catalog for agent frameworks and SDKs that are adjacent to the coding-agent tools tracked elsewhere in this repo.
 
-> Naming note: a few labels in the screenshot map to slightly different official product names. "Anthropic Agent SDK" is documented by Anthropic as the **Claude Code Agent SDK**. "Google ADK" is the **Agent Development Kit (ADK)**. "AutoGen 2.0" is listed below as **AutoGen (stable)** because the official docs I verified do not currently brand the stable line as "2.0".
+> Naming note: a few common labels map to slightly different official product names. "Anthropic Agent SDK" is documented by Anthropic as the **Claude Agent SDK** (formerly the Claude Code SDK; checked 2026-12-15). "Google ADK" is the **Agent Development Kit (ADK)**. "AutoGen 2.0" is listed below as **AutoGen (stable)** because the official docs I verified do not currently brand the stable line as "2.0".
 
 ## Governance capabilities — live-verified
 
@@ -28,6 +28,23 @@ the upstream citation points at a module that no longer exists. smolagents block
 Claim set and column definitions come from
 [`prayagupa/agent-frameworks`](https://github.com/prayagupa/agent-frameworks).
 
+## Blocking a tool call (in-process hooks)
+
+Frameworks don't use the shell-hook contract in [`hook-engineering/`](../hook-engineering/). The guard runs in-process as a callback, so the deny shape and the failure mode are per framework. Checked against official docs and source on 2026-12-15.
+
+| Framework | Pre-tool mechanism | How to block | If the guard raises |
+|---|---|---|---|
+| Claude Agent SDK | `hooks={"PreToolUse": [HookMatcher(...)]}` (runs first, even under `bypassPermissions`); `canUseTool` / `can_use_tool` (runs last, only for unresolved calls) | Hook returns `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`; `{}` is no opinion. `canUseTool` returns `{behavior:"deny", message}` (TS) or `PermissionResultDeny(message=...)` (Py) | **Fails open** by default (`hook_callback_failed`, call continues); `onFailure:"block"` / `on_failure="block"` fails closed. A PreToolUse timeout blocks (default 600 s) |
+| OpenAI Agents SDK | `@tool_input_guardrail` (`ToolInputGuardrail`) | `ToolGuardrailFunctionOutput.reject_content(msg)` skips the tool and continues; `.raise_exception()` halts. Applies to `function_tool` and local MCP tools only, not hosted tools, `ShellTool`, `ComputerTool` or handoffs. Agent-level `@input_guardrail` runs in parallel by default, so tools may already have run unless `run_in_parallel=False` | ❓ not documented |
+| Google ADK | `before_tool_callback(tool, args, tool_context)` (agent or plugin; plugins run first) | Return any dict: the tool is skipped and the dict becomes its result. Return `None` to run it. The docs disagree on whether `{}` skips; source runs the tool only when the result `is None`, so `{}` skips | ❓ not documented |
+| LangChain v1 / LangGraph | `HumanInTheLoopMiddleware(interrupt_on=...)` (uses `interrupt()`, needs a checkpointer); `@wrap_tool_call` | Resume with `Command(resume={"decisions":[{"type":"reject","message":"..."}]})`; `edit` rewrites args. In `wrap_tool_call`, return a `ToolMessage` without calling `handler` | ❓ not documented |
+| CrewAI | `@on(InterceptionPoint.PRE_TOOL_CALL)`; legacy `@before_tool_call` | `raise HookAborted(reason, source)`; legacy hook `return False` (`None` does not block) | **Fails open**: other exceptions are swallowed |
+| Pydantic AI | Hooks `before_tool_execute` / `tool_execute`; `requires_approval=True` (deferred tools); per-tool `prepare`; `FilteredToolset` | `raise SkipToolExecution(result)` / `ToolFailed` / `ApprovalRequired`; deny an approval with `ToolDenied(msg)`. `prepare` returning `None` hides the tool from the model. Hooks cover function tools only | Other exceptions abort the run; a hook timeout raises `HookTimeoutError` |
+| Strands Agents | `BeforeToolCallEvent` (`BeforeToolInvocationEvent` is a deprecated alias) | `event.cancel_tool = "reason"` (or `True`); `event.interrupt(...)` pauses for approval | Exceptions propagate to the caller |
+| smolagents | **None.** `step_callbacks` run after the step's tool or code has executed, and their return value is ignored | No pre-tool block. Wrap `Tool.forward` or the executor yourself | — |
+
+Sources: [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks) and [permissions](https://code.claude.com/docs/en/agent-sdk/permissions) · [OpenAI guardrails](https://openai.github.io/openai-agents-python/guardrails/) and [`tool_guardrails.py`](https://github.com/openai/openai-agents-python/blob/fc262f6f8ea2ad39d6f356f6a8149f5eb5da6ad3/src/agents/tool_guardrails.py#L81-L153) · [ADK callbacks](https://adk.dev/callbacks/types-of-callbacks/) and [`_caller.py`](https://github.com/google/adk-python/blob/c8e616b140cdbd3b096571cd01aded3b711797fe/src/google/adk/flows/llm_flows/tools/_caller.py#L522-L585) · [LangChain human-in-the-loop](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) · [CrewAI tool hooks](https://docs.crewai.com/en/learn/tool-hooks) · [Pydantic AI hooks](https://pydantic.dev/docs/ai/core-concepts/hooks/) · [Strands hooks](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/agents/hooks/) · [smolagents `agents.py`](https://github.com/huggingface/smolagents/blob/0d5bf340c2799e5c8954d69b5760b9126f2041ff/src/smolagents/agents.py#L602-L625). All fetched 2026-12-15.
+
 ## Coverage
 
 | Project | Official name | Vendor | Category | Primary languages | Install / package |
@@ -38,7 +55,7 @@ Claim set and column definitions come from
 | Mastra | Mastra | Mastra | Agent framework / app framework | TypeScript | `npm create mastra` |
 | OpenAI Agents SDK | OpenAI Agents SDK | OpenAI | Agent SDK / runtime | Python | `pip install openai-agents` |
 | PydanticAI | Pydantic AI | Pydantic | Agent framework | Python | `pip install pydantic-ai` |
-| Anthropic Agent SDK | Claude Code Agent SDK | Anthropic | Agent SDK / runtime | Python, TypeScript | `pip install claude-agent-sdk` / `npm install @anthropic-ai/claude-agent-sdk` |
+| Anthropic Agent SDK | Claude Agent SDK | Anthropic | Agent SDK / runtime | Python, TypeScript | `pip install claude-agent-sdk` / `npm install @anthropic-ai/claude-agent-sdk` |
 | Google ADK | Agent Development Kit (ADK) | Google | Agent framework / runtime | Python, TypeScript, Go, Java, Kotlin | See language-specific install docs |
 | Vercel AI SDK | Vercel AI SDK | Vercel | AI app SDK | TypeScript | `npm install ai` |
 | LlamaIndex | LlamaIndex | LlamaIndex | Data / agent framework | Python, TypeScript | `pip install llama-index` |
@@ -87,7 +104,7 @@ Claim set and column definitions come from
 | Mastra | TypeScript framework for AI-powered applications and agents | Agents, workflows, memory, observability, evals, guardrails, MCP server support, deployers for Vercel/Netlify/Cloudflare | https://mastra.ai/ |
 | OpenAI Agents SDK | Lightweight production SDK for agentic apps | Agent loop, handoffs, guardrails, function tools, MCP server tools, sessions, tracing, sandbox agents, realtime agents | https://openai.github.io/openai-agents-python/ |
 | Pydantic AI | Python framework for production-grade agent applications and workflows | Agents, typed output, dependencies, hooks, toolsets, native tools, MCP client/server support, multi-agent patterns, durable execution, evals, graph workflows | https://pydantic.dev/docs/ai/overview/ |
-| Claude Code Agent SDK | Claude Code packaged as a programmable SDK | File/tools/web/code capabilities from Claude Code, hooks, sessions, permissions, subagents, Python and TypeScript SDKs | https://code.claude.com/docs/en/agent-sdk/overview |
+| Claude Agent SDK | Claude Code packaged as a programmable SDK | File/tools/web/code capabilities from Claude Code, hooks, sessions, permissions, subagents, Python and TypeScript SDKs | https://code.claude.com/docs/en/agent-sdk/overview |
 | ADK | Open-source framework for building, debugging, and deploying agents | Multi-tool agents, graph workflows, multi-agent workflows, MCP tools, sessions/memory, plugins, deploy-to-Google-Cloud path | https://adk.dev/ |
 | Vercel AI SDK | TypeScript SDK for building AI-powered web and server applications | Streaming text and structured output, multi-step agents, tool use, built-in providers (100+ models via OpenAI, Anthropic, Google, etc.), React hooks, built-in fallbacks | https://ai-sdk.dev/ |
 | LlamaIndex | Framework for building LLM applications over custom data | Data loaders/connectors, vector stores, query engines, agents, workflows, RAG pipelines, multi-modal support, TypeScript counterpart LlamaIndex.TS | https://developers.llamaindex.ai/python/framework/ |
@@ -164,9 +181,9 @@ Claim set and column definitions come from
 - Verified docs include agents, dependencies, structured output, capabilities, hooks, toolsets, native tools, and multi-agent patterns.
 - The official docs also verify MCP client/server support, durable execution integrations, evals, graph workflows, and a CLI.
 
-### Claude Code Agent SDK
+### Claude Agent SDK
 
-- Anthropic documents this under Claude Code, not as a standalone "Anthropic Agent SDK" brand.
+- Anthropic documents this under Claude Code as the **Claude Agent SDK** (renamed from the Claude Code SDK), not as an "Anthropic Agent SDK" brand.
 - Official docs verify Python and TypeScript SDKs, bundled tools, hooks, permissions, session management, and subagent support.
 - The SDK exposes the same agent loop and context-management primitives that power Claude Code.
 
@@ -427,7 +444,7 @@ Claim set and column definitions come from
 | Mastra | https://mastra.ai/ | 2026-06-26 | [official] |
 | OpenAI Agents SDK | https://openai.github.io/openai-agents-python/ | 2026-06-26 | [official] |
 | Pydantic AI | https://pydantic.dev/docs/ai/overview/ | 2026-06-26 | [official] |
-| Claude Code Agent SDK | https://code.claude.com/docs/en/agent-sdk/overview | 2026-06-26 | [official] |
+| Claude Agent SDK | https://code.claude.com/docs/en/agent-sdk/overview | 2026-12-15 | [official] |
 | ADK | https://adk.dev/ | 2026-06-26 | [official] |
 | Vercel AI SDK | https://ai-sdk.dev/ | 2026-06-27 | [official] |
 | LlamaIndex | https://developers.llamaindex.ai/python/framework/ | 2026-06-27 | [official] |

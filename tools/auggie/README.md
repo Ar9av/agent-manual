@@ -73,23 +73,31 @@ Auggie has a native hook system (`"hooks"` key inside `settings.json`, layered a
 
 ### Supported Events
 
+7 events:
+
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `PreToolUse` | Before a tool executes | ✅ (exit code 2, or JSON `permissionDecision: "deny"`) |
-| `PostToolUse` | After a tool completes | ❌ (feedback only) |
-| `Stop` | When the agent wants to stop | ✅ (can prevent completion) |
-| `SessionStart` | At session initialization | ❌ (stdout is injected as agent context) |
+| `PreToolUse` | Before a tool executes (also for subagent tool calls) | ✅ (exit code 2 + stderr, or exit 0 with nested `hookSpecificOutput.permissionDecision: "deny"`) |
+| `PostToolUse` | After a tool completes | ❌ (feedback only; `decision: "block"` just sends `reason` to the agent) |
+| `Stop` | When the agent stops responding (normal end or interrupt) | ❌ (runs in the background) |
+| `SessionStart` | At session initialization | ❌ (runs in the background; stdout is **not** added to the agent's context) |
 | `SessionEnd` | When a session ends | ❌ |
+| `PromptSubmit` | Each submitted prompt, before the agent starts (`user_prompt` field) | ❌ (background; cannot block or change the prompt) |
+| `Notification` | Auggie shows a notification, or a cloud agent reports an event | ❌ (background) |
 
-`PreToolUse`, `PostToolUse`, and `Stop` hooks run **synchronously**. MCP tools are matched via the naming pattern `{toolName}_{serverName}` and an `"mcp:"` matcher prefix.
+Only `PreToolUse` and `PostToolUse` run **synchronously** (one at a time, in order; once a hook blocks, later hooks for that call don't run). All other events run in the background. Cursor-style event names are accepted and mapped: `beforeShellExecution` / `beforeReadFile` / `beforeMCPExecution` → `PreToolUse`, `afterShellExecution` / `afterFileEdit` / `afterMCPExecution` → `PostToolUse`, `stop` → `Stop`. Enabled plugins can add hooks from their `hooks/hooks.json`.
+
+**Matchers:** case-insensitive regex on the tool name; omitted = `".*"`. MCP tools (named `{toolName}_{serverName}`) match only `".*"` or an `"mcp:"`-prefixed regex (`"mcp:*"`, `"mcp:.*_my-server$"`); a plain `"bash"` never matches an MCP tool.
+
+**Failure behavior (official):** if a `PreToolUse` hook **times out or crashes, the tool still runs** (fail open). Only exit `2` or a `deny` decision blocks. The docs advise security hooks to exit `2` when they can't reach a decision. ❓ Invalid JSON on stdout is not specified.
 
 ### Hook Input (stdin JSON)
 
-Common fields on every event: `hook_event_name`, `conversation_id`, `workspace_roots`.
+Common fields on every event: `hook_event_name`, `hook_type` (same value), `cwd`, `conversation_id`, `workspace_roots`.
 
-`PreToolUse` / `PostToolUse` add: `tool_name`, `tool_input`, `tool_output` (PostToolUse only), `tool_error` (PostToolUse only), `file_changes` (PostToolUse only), `is_mcp_tool`.
+`PreToolUse` / `PostToolUse` add: `tool_name`, `tool_input`, `is_mcp_tool`; PostToolUse only: `tool_output`, `tool_error`, `tool_result`, `tool_is_error`, `file_changes` (for `write`/`edit` only, not shell edits).
 
-`Stop` adds: `agent_stop_cause` (`"end_turn"`, `"interrupted"`, `"max_iterations"`, `"error"`).
+`Stop` adds: `agent_stop_cause` (`"end_turn"`, `"interrupted"`, `"empty_completion"`, `"error"`). `PromptSubmit` adds `user_prompt`; `Notification` adds `notification_type`, `notification_message`.
 
 Optional `metadata` flags (`includeUserContext`, `includeMCPMetadata`, `includeConversationData`) opt in to extra context (`context`, `mcp_metadata`, `conversation` objects) — privacy-first / opt-in by default.
 
@@ -98,19 +106,16 @@ Optional `metadata` flags (`includeUserContext`, `includeMCPMetadata`, `includeC
   "hook_event_name": "PreToolUse",
   "conversation_id": "...",
   "workspace_roots": ["/path/to/project"],
-  "tool_name": "launch-process",
+  "tool_name": "bash",
   "tool_input": { "command": "rm -rf /" },
   "is_mcp_tool": false
 }
 ```
 
-### Hook Output (stdout JSON, optional)
+### Hook Output (stdout JSON, optional; read on exit 0 only)
 
 ```json
 {
-  "continue": true,
-  "stopReason": "optional reason",
-  "suppressOutput": false,
   "systemMessage": "user-facing message",
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
@@ -120,13 +125,16 @@ Optional `metadata` flags (`includeUserContext`, `includeMCPMetadata`, `includeC
 }
 ```
 
+Only `permissionDecision: "deny"` is implemented; the docs say `"allow"` and `"ask"` will come in a future release. `hookSpecificOutput.updatedInput` (an object merged into the tool input) can rewrite the call. The only documented common field is `systemMessage`; `continue` / `stopReason` / `suppressOutput` are not documented for Auggie.
+
 ### Exit Code Behavior
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success; stdout/stderr shown to user, SessionStart stdout injected as context |
-| `2` | Blocking error (PreToolUse only); stderr shown to agent |
-| Other | Non-blocking error |
+| `0` | Success; stdout/stderr shown to the user (SessionStart output is not added to context); JSON on stdout is honored |
+| `2` | Blocking error (PreToolUse only); stderr shown to agent and user |
+| Other | Non-blocking error; logged, **tool still runs** |
+| Timeout / crash | Tool still runs (official warning) |
 
 ### Example Config
 
@@ -135,7 +143,7 @@ Optional `metadata` flags (`includeUserContext`, `includeMCPMetadata`, `includeC
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "str-replace-editor|view",
+        "matcher": "edit|read",
         "hooks": [
           {
             "type": "command",
@@ -154,22 +162,29 @@ Optional `metadata` flags (`includeUserContext`, `includeMCPMetadata`, `includeC
 }
 ```
 
-Only `"type": "command"` hooks are currently supported (`.sh`, `.ps1`, `.bat`, `.cmd`), default timeout 60000ms.
+Only `"type": "command"` hooks are currently supported (`.sh`, `.ps1`, `.bat`, `.cmd`; or any command line, or `command` + `args` to skip the shell). `timeout` is in **milliseconds**, default 60000.
+
+> **Tool names changed in Auggie 1.x.** Matchers using 0.x names (`launch-process`, `view`, `str-replace-editor`, `save-file`) still match for now and `/hooks` flags them; use `bash`, `read`, `edit`, `write`.
 
 Sources: https://docs.augmentcode.com/cli/hooks , https://docs.augmentcode.com/cli/hooks-examples
 
 ## Built-in Tools
 
-Per the permissions docs, native tools addressable by `toolPermissions` / `--permission`:
+Per the permissions docs, native tools addressable by `toolPermissions` / `--permission` (and the `tool_name` hooks see):
 
 | Tool | Description |
 |------|-------------|
-| `terminal` | Execute shell commands (filterable via `shellInputRegex`, e.g. `launch-process`) |
-| `read` | Read files (also referenced as `view` in hook matchers) |
-| `edit` | Find/replace file editing (`str-replace-editor`) |
-| `write` | Create/overwrite files |
+| `bash` | Execute shell commands (the only shell tool; filterable via `shellInputRegex`). Legacy aliases: `launch-process`, `shell` |
+| `read` | Read files (legacy: `view`) |
+| `edit` | Find/replace file editing (legacy: `str-replace-editor`, `str_replace_editor`) |
+| `write` | Create/overwrite files (legacy: `save-file`, `save_file`) |
+| `grep` | Search file contents (legacy: `grep-search`) |
+| `find` | Find files by glob |
+| `ls` | List directory contents |
 | `web-search` | Web search queries |
 | `web-fetch` | Fetch page content |
+
+Hook docs also list `codebase-retrieval`, `github-api`, and `linear`. Permission rules recognize only the legacy names above; others such as `read_file` or `launch_process` (docs), and by the same rule `terminal` (not in the alias table, which this page used to show), silently never match.
 
 ❓ This list is drawn from the permissions/hooks docs' tool-name references, not a single authoritative "all built-in tools" table; run `auggie tools list` (or `auggie tools schemas`) locally for the definitive, versioned list. MCP-provided tools follow the `{tool-name}_{server-name}` naming pattern and are managed the same way.
 
@@ -271,7 +286,7 @@ Source: https://docs.augmentcode.com/cli/subagents
 
 Tool permissions are managed via `toolPermissions` in the same layered `settings.json` files (user `~/.augment/settings.json`, repo `.augment/settings.json` recommended for org policy).
 
-- Rule types, most → least restrictive: `deny` > `webhook-policy` > `script-policy` > `allow`.
+- Rule types, most → least restrictive: `deny` > `webhook-policy` > `script-policy` > `ask-user` > `allow` (`ask-user` denies when there is no interactive UI).
 - Within one policy file, rules are evaluated top-down, first match wins; across policy files (system/project/user), the **most restrictive** applicable rule wins.
 - `--permission <rule>` CLI flag (e.g. `--permission launch-process:allow`) supplies ad-hoc rules that combine with settings-file rules using the same most-restrictive-wins logic.
 - Permission value must be an object with a `type` field (not a bare string) — malformed rules are dropped with a warning.
@@ -279,8 +294,8 @@ Tool permissions are managed via `toolPermissions` in the same layered `settings
 ```json
 {
   "toolPermissions": [
-    { "toolName": "terminal", "permission": { "type": "deny" } },
-    { "toolName": "terminal", "shellInputRegex": "\\bgit\\s+merge(\\s|$)", "permission": { "type": "deny" } },
+    { "toolName": "bash", "permission": { "type": "deny" } },
+    { "toolName": "bash", "shellInputRegex": "\\bgit\\s+merge(\\s|$)", "permission": { "type": "deny" } },
     { "toolName": "read", "permission": { "type": "allow" } }
   ]
 }
@@ -310,10 +325,10 @@ Source: https://docs.augmentcode.com/cli/permissions
 | CLI reference (flags) | https://docs.augmentcode.com/cli/reference | 2026-07-23 | [official] |
 | Install guide | https://docs.augmentcode.com/cli/setup-auggie/install-auggie-cli | 2026-07-23 | [official] |
 | Rules & Guidelines | https://docs.augmentcode.com/cli/rules | 2026-07-23 | [official] |
-| Hooks | https://docs.augmentcode.com/cli/hooks | 2026-07-23 | [official] |
-| Hooks Examples | https://docs.augmentcode.com/cli/hooks-examples | 2026-07-23 | [official] |
+| Hooks (7 events, nested deny only, fail-open on timeout/crash, ms timeout, 1.x tool names, `mcp:` matchers) | https://docs.augmentcode.com/cli/hooks | 2026-12-15 | [official] |
+| Hooks Examples (`bash` matcher) | https://docs.augmentcode.com/cli/hooks-examples | 2026-12-15 | [official] |
 | Integrations & MCP | https://docs.augmentcode.com/cli/integrations | 2026-07-23 | [official] |
-| Tool Permissions | https://docs.augmentcode.com/cli/permissions | 2026-07-23 | [official] |
+| Tool Permissions (tool list, legacy-name table, `ask-user`) | https://docs.augmentcode.com/cli/permissions | 2026-12-15 | [official] |
 | Agent Skills | https://docs.augmentcode.com/cli/skills | 2026-07-23 | [official] |
 | Custom Slash Commands | https://docs.augmentcode.com/cli/custom-commands | 2026-07-23 | [official] |
 | Subagents | https://docs.augmentcode.com/cli/subagents | 2026-07-23 | [official] |

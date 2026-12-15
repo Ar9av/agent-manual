@@ -2,6 +2,8 @@
 
 > The Grok Build desktop app (formerly Cursor, renamed 30 Nov 2026): AI-native code editor with agent mode, rules, hooks, and MCP integration.
 
+> **Status: 🔁 Renamed to Grok Build.** Cursor's site carries a "Cursor is now Grok Build" banner, and its docs redirect to docs.grok.com (secondary coverage dates the change to 2026-11-30). Paths are still `.cursor/`. See also [`grok-build`](../grok-build/), xAI's terminal harness. Sources: [cursor.com](https://cursor.com/grok-4-5), [docs.grok.com hooks](https://docs.grok.com/build/agents-window/hooks), [The New Stack](https://thenewstack.io/spacex-cursor-grok-build/), checked 2026-12-15.
+
 **Vendor:** Grok Build (formerly Anysphere; SpaceX acquired Cursor in August 2026) | **License:** Proprietary | **Runtime:** Electron
 
 ## Links

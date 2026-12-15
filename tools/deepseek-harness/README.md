@@ -74,13 +74,13 @@ The official `agent-instructions` plugin's loader "loads AGENTS.md and CLAUDE.md
 
 DeepSeek Harness's **native** extension surface is Cordis's typed plugin-event system, not a Claude-Code-style external command-hook config file. Any plugin can listen on these events (`agent/*`, `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `session/event`, `turn/start`, `turn/end`, `step/start`, `subagent/start`, `subagent/end`, etc.) and must call `next()` in waterfall listeners to delegate. This requires writing a Cordis plugin (TypeScript), not dropping in a shell script.
 
-For teams migrating existing external hook configs, the official monorepo ships **bridge plugins** under `packages/hooks/` that translate other tools' hook wire-formats onto these native interception points:
+For teams migrating existing external hook configs, the official monorepo ships **bridge plugins** that translate other tools' hook wire-formats onto these native interception points. On 2026-10-06 (commit `b4838422`, "classify optional packages and move prototypes") they moved from `packages/hooks/` to **`packages/experimental/`** (`hooks-claude-code`, `hooks-codex`, `hook-protocol`); the old paths 404. A separate experimental `claude-code-mods` package runs Claude Code *mods* (in-process hooks modules), not `hooks.json` hooks.
 
 - `@deepseek-ai/dsh-hooks-claude-code` — bridges an existing Claude Code `hooks.json` onto the harness
 - `@deepseek-ai/dsh-hooks-codex` — bridges Codex-style hooks onto the same interception points as the Claude Code bridge (confirmed via its official README, re-fetched 2026-08-15)
 - `dsh-hook-protocol` — shared wire-protocol library the two bridges are built on
 
-### Supported Events (via the `hooks-claude-code` bridge only — 7 of Claude Code's ~30 hook events)
+### Supported Events (via the `hooks-claude-code` bridge only — 7 of Claude Code's hook events)
 
 | Claude Code event | Harness interception point | Outcome mapping | Can Block? |
 |-------|--------------|-----------|-----------|
@@ -92,7 +92,9 @@ For teams migrating existing external hook configs, the official monorepo ships 
 | `SubagentStart` | `subagent/start` | Context injected into in-process child only | ❌ |
 | `SubagentStop` | `subagent/end` | Observe-only emission | ❌ |
 
-The other 23 Claude Code hook events (e.g. `PermissionRequest`, `PreCompact`, `Notification`, etc.) are **not** bridged in v0.1. Only shell-form `type: "command"` hooks are executed by the bridge; `http`/`mcp_tool`/`prompt`/`agent`-type hook entries are parsed and skipped with a warning.
+All other Claude Code hook events (e.g. `PermissionRequest`, `PreCompact`, `Notification`, etc.) are **not** bridged.
+
+**Matcher pitfall (❓):** the bridge matches `PreToolUse`/`PostToolUse` matchers against the **harness** tool name (literal alternatives or a regex), and the harness shell tool is `bash` (see Built-in Tools). The README documents no mapping from Claude names (`Bash`, `Edit`, `Write`) to harness names, and a source-level check was not completed, so an imported `"matcher": "Bash"` may never fire. Use `"Bash|bash"` (and `"Edit|edit|str_replace_editor"`, etc.) or omit the matcher. `UserPromptSubmit` and `Stop` ignore matchers. Only shell-form `type: "command"` hooks are executed by the bridge; `http`/`mcp_tool`/`prompt`/`agent`-type hook entries are parsed and skipped with a warning.
 
 ### `hooks-codex` bridge event mapping (confirmed 2026-08-15)
 
@@ -114,7 +116,9 @@ The bridge reuses Claude-Code-shaped per-event stdin JSON payloads and substitut
 
 ### Exit Code Behavior (confirmed 2026-08-15)
 
-Both bridges share the `dsh-hook-protocol` codec, whose README (re-fetched) states the mapping used by `parseHookOutput`: **exit 0** → success, hook output parsed normally; **exit 2** → blocks the operation, stderr reported as the blocking reason; **any other non-zero exit** → non-blocking failure (operation continues). This matches Claude Code's exit-2-blocks convention. A hook-specific permission decision in the parsed JSON output overrides this legacy exit-code-only behavior when present.
+Both bridges share the `dsh-hook-protocol` codec, whose README (re-fetched) states the mapping used by `parseHookOutput`: **exit 0** → success, hook output parsed normally; **exit 2** → blocks the operation, stderr reported as the blocking reason; **any other non-zero exit** → non-blocking failure (operation continues). This matches Claude Code's exit-2-blocks convention. A hook-specific permission decision in the parsed JSON output overrides this legacy exit-code-only behavior when present; multiple matched hooks merge as `deny > ask > allow`.
+
+**Fails open everywhere (README, 2026-12-15):** a hook that cannot start, crashes, exits non-2, or is rejected by the shell executor (e.g. on timeout) is logged and the action proceeds; malformed JSON degrades to a non-blocking outcome; an invalid matcher regex is a non-match; and if the config file cannot be read or parsed, **no hooks run** and the agent still starts. No fail-closed option is documented. `updatedInput` is parsed but not honored, and `{"continue": false}` is recorded with no run-level effect. Timeout: `defaultTimeoutMs`, milliseconds, default 600000.
 
 ### Example Config (bridge plugin mount, Cordis-style)
 
@@ -255,16 +259,17 @@ Subagents are spawned in-process (per the `subagent-*-in-process` package names)
 | Development guide | https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/development.md | 2026-08-15 | [github] |
 | Config catalog | https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/config-catalog.md | 2026-08-15 | [github] |
 | Packages directory listing | https://github.com/deepseek-ai/deepseek-harness/tree/master/packages | 2026-08-15 | [github] |
-| Hooks package directory | https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/hooks | 2026-08-15 | [github] |
-| hooks-claude-code bridge README | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/hooks/hooks-claude-code/README.md | 2026-08-15 | [github] |
+| Hooks package directory (moved; old `packages/hooks` path 404s) | https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental | 2026-12-15 | [official] |
+| hooks-claude-code bridge README (7 events, matcher on tool name, config-parse failure runs no hooks, crash continues) | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hooks-claude-code/README.md | 2026-12-15 | [official] |
+| Move commit (`refactor(experimental)!: classify optional packages and move prototypes`) | https://github.com/deepseek-ai/deepseek-harness/commit/b4838422 | 2026-12-15 | [official] |
 | Docs site — quickstart | https://deepseek-harness.github.io/deepseek-harness/en/guide/quickstart | 2026-08-15 (re-verified) | [official] |
 | Docs site — reference/architecture | https://deepseek-harness.github.io/deepseek-harness/en/reference/ | 2026-08-15 (re-verified) | [official] |
 | Docs site — reference/tool-catalog | https://deepseek-harness.github.io/deepseek-harness/en/reference/tool-catalog | 2026-08-15 | [official] |
 | Docs site — subsystems/sandbox | https://deepseek-harness.github.io/deepseek-harness/en/reference/subsystems/sandbox | 2026-08-15 | [official] |
 | Docs site — subsystems/subagent | https://deepseek-harness.github.io/deepseek-harness/en/reference/subsystems/subagent | 2026-08-15 | [official] |
 | Docs site — subsystems/skills | https://deepseek-harness.github.io/deepseek-harness/en/reference/subsystems/skills | 2026-08-15 | [official] |
-| hooks-codex bridge README | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/hooks/hooks-codex/README.md | 2026-08-15 | [github] |
-| hook-protocol README (exit-code mapping) | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/hooks/hook-protocol/README.md | 2026-08-15 | [github] |
+| hooks-codex bridge README | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hooks-codex/README.md | 2026-08-15 (path updated 2026-12-15) | [github] |
+| hook-protocol README (exit-code mapping, fail-open on every failure, `deny > ask > allow` merge, `updatedInput` not honored) | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hook-protocol/README.md | 2026-12-15 | [official] |
 | DeepSeek official announcement (X/Twitter) | https://x.com/deepseek_ai/status/2087887408440164663 | 2026-08-15 (re-check failed — HTTP 402, see Sources note) | [official, unverified] |
 | Third-party MCP-in-DSH writeup (mirrors official mcp-client behavior; not deepseek.com) | https://deepseekdocs.com/en/docs/features/mcp | 2026-08-15 (re-verified) | [third-party] |
 | Press coverage — release summary | https://cryptobriefing.com/deepseek-harness-open-source-developer-preview/ | 2026-08-15 (re-verified) | [press] |

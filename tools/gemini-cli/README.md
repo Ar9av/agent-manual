@@ -4,7 +4,7 @@
 
 **Vendor:** Google | **License:** Apache 2.0 | **Runtime:** Node.js
 
-> **⚠️ Maintenance status:** Google is discontinuing Gemini CLI for unpaid-tier and Google AI Pro/Ultra users in favor of **Antigravity CLI** (see `tools/google-antigravity/`). As of June 18, 2026, Gemini CLI and the Gemini Code Assist IDE extension stopped serving requests for those users. Standard/Enterprise license holders with paid API keys are unaffected and continue to receive updates. Source: [Google blog](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/).
+> **⚠️ Maintenance status:** The Gemini CLI docs now carry the banner "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026" (see `tools/google-antigravity/`). The Google blog also says the Gemini Code Assist IDE extension stopped serving requests for those users on that date. Standard/Enterprise license holders with paid API keys are unaffected and continue to receive updates. Source: [Google blog](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/).
 
 ## Links
 
@@ -58,7 +58,7 @@ Configuration is merged from multiple layers. Precedence order (highest wins):
 | 2 | System defaults | `/etc/gemini-cli/system-defaults.json` | `/Library/Application Support/GeminiCli/system-defaults.json` | Base system-wide |
 | 1 | Built-in defaults | — | — | Hardcoded application defaults |
 
-Extensions (installed plugins) also contribute hooks and settings, merged before project settings.
+Extensions (installed plugins) also contribute hooks and settings. For **hooks**, the hooks overview lists precedence highest first as project `.gemini/settings.json`, user `~/.gemini/settings.json`, system `/etc/gemini-cli/settings.json`, then extensions (lowest). The table above is the general-settings order from the configuration reference.
 
 String values in settings files support environment variable substitution: `$VAR`, `${VAR}`, `${VAR:-default}`.
 
@@ -69,6 +69,8 @@ Hooks are scripts executed synchronously at defined lifecycle points in the agen
 > **Security:** Hooks execute arbitrary code with your user privileges. Project-level hooks are fingerprinted; if a hook's name or command changes (e.g., via `git pull`), it is treated as a new untrusted hook and triggers a warning before execution.
 
 ### Supported Events
+
+11 events (hooks reference, 2026-12-15).
 
 | Event | When | Can Block? |
 |-------|------|-----------|
@@ -202,9 +204,19 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 | `2` | System Block | Action aborted; stderr content used as rejection reason |
 | Other non-zero | Warning | Non-fatal; CLI continues with original parameters |
 
-**Canonical blocking pattern:** Exit `0` and output `{"decision": "deny", "reason": "..."}`. This is the idiomatic method for production hooks.
+**Canonical blocking pattern:** Exit `0` and output `{"decision": "deny", "reason": "..."}` (`"block"` is an alias). The docs call exit 0 "Preferred for all logic". `decision` accepts only `allow` or `deny`/`block`; `ask` is not a documented value, so don't send it.
 
-**Emergency brake:** Exit `2` for simple security gates or when the hook script itself errors. Stderr becomes the displayed reason.
+**Exit `2`:** blocks, with stderr as the reason. Live (everyhook, 0.64.0) it needed non-empty stderr, and exit 3 also blocked, contrary to the docs. Prefer the JSON deny.
+
+**Failure behavior (fails open):**
+
+| Outcome | What happens | Basis |
+|---------|--------------|-------|
+| Crash / exit other than 0 or 2 | Warning; the call proceeds with original parameters | official |
+| Timeout | ❓ official docs silent; the call ran in a live test | everyhook (third-party) |
+| Invalid / non-JSON stdout | ❓ official docs silent; treated as allow | agenthooks (third-party) |
+
+There is no fail-closed switch. A crashing security hook lets the tool run, so catch your own errors and print an explicit deny.
 
 **AfterTool blocking:** `decision: deny` hides the tool output from the model and replaces it with the `reason` string.
 
@@ -215,6 +227,7 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 - Use specific `matcher` patterns to limit execution scope.
 - Hooks run with your user privileges; validate all external inputs carefully.
 - Use exit `0` + `decision: deny` for production blocking logic; reserve exit `2` for emergency/simple gates.
+- When you have no opinion, print `{}` rather than nothing (see hook-engineering §4).
 
 ## Built-in Tools
 
@@ -223,12 +236,12 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 | `run_shell_command` | Execute shell commands |
 | `read_file` | Read file contents |
 | `write_file` | Write files |
-| `edit_file` | Apply edits |
+| `replace` | Apply edits (display name "Edit") |
 | `list_directory` | List directory |
 | `glob` | File pattern matching |
-| `grep` | Search file contents |
+| `grep_search` | Search file contents (display name "SearchText") |
 | `web_fetch` | Fetch URLs |
-| `web_search` | Web search (via Google) |
+| `google_web_search` | Web search (via Google) |
 
 ## MCP Support
 
@@ -237,26 +250,29 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 
 ## Extensions
 
-Extensions can provide additional tools and hook configurations. Hooks from installed extensions are merged into the configuration stack (between user settings and project settings in precedence).
+Extensions can provide additional tools and hook configurations. Hooks from installed extensions are merged into the configuration stack; per the hooks overview, extension hooks have the lowest precedence (below project, user and system).
 
 ## Notes
 
 - Tool context injection (git commits, tickets, docs) is a primary hook use case.
 - Dynamic tool filtering via `BeforeToolSelection` hooks allows narrowing available tools per-session using `toolConfig.allowedFunctionNames`.
-- Environment variables `GEMINI_PROJECT_DIR`, `GEMINI_PLANS_DIR`, `GEMINI_SESSION_ID`, `GEMINI_CWD` are available inside hook processes.
+- Environment variables `GEMINI_PROJECT_DIR`, `GEMINI_PLANS_DIR`, `GEMINI_SESSION_ID`, `GEMINI_CWD` are available inside hook processes, plus `CLAUDE_PROJECT_DIR` as a compatibility alias (so don't detect the agent from env vars).
 
 ## Sources
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks overview | https://geminicli.com/docs/hooks/ | 2026-07-23 | [official] |
-| Hooks reference | https://geminicli.com/docs/hooks/reference/ | 2026-12-15 | [official] |
+| Hooks overview (events, hook precedence, env vars, Antigravity banner) | https://geminicli.com/docs/hooks/ | 2026-12-15 | [official] |
+| Hooks reference (exit codes, `allow`/`deny`/`block` decisions, ms timeout; silent on timeout and invalid JSON) | https://geminicli.com/docs/hooks/reference/ | 2026-12-15 | [official] |
 | Writing hooks | https://geminicli.com/docs/hooks/writing-hooks/ | 2026-06-26 | [official] |
 | Configuration reference | https://geminicli.com/docs/reference/configuration/ | 2026-12-15 | [official] |
 | Hooks index (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/index.md | 2026-06-26 | [github] |
 | Hooks reference (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md | 2026-06-26 | [github] |
 | Writing hooks (GitHub) | https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/writing-hooks.md | 2026-06-26 | [github] |
-| Tools reference | https://geminicli.com/docs/tools/file-system/ | 2026-06-26 | [official] |
+| Tools reference (`replace`, `grep_search`, `list_directory`) | https://geminicli.com/docs/tools/file-system/ | 2026-12-15 | [official] |
+| Web search tool name `google_web_search` | https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/web-search.md | 2026-12-15 | [official] |
+| Live exit-code and timeout behavior (0.64.0) | [nrzz/everyhook](https://github.com/nrzz/everyhook) `f997b84` | 2026-12-15 | [third-party] |
+| Non-JSON stdout treated as allow | [speakeasy-api/agenthooks](https://github.com/speakeasy-api/agenthooks) `67132a2` | 2026-12-15 | [third-party] |
 | Google blog (hooks intro) | https://developers.googleblog.com/tailor-gemini-cli-to-your-workflow-with-hooks/ | 2026-06-26 | [official] |
 | Main docs | https://geminicli.com/docs/ | 2026-07-23 | [official] |
 | GitHub repo | https://github.com/google-gemini/gemini-cli | 2026-07-23 | [github] |

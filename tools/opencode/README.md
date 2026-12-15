@@ -160,7 +160,7 @@ Plugin dependencies go in `.opencode/package.json`; OpenCode runs `bun install` 
 
 ## MCP Support
 
-Configure MCP servers in `opencode.json`. Server names are **direct children of `mcp`** — there is no `servers` sub-key:
+Configure MCP servers in `opencode.json`. In **V1** (shown below), server names are **direct children of `mcp`**, with no `servers` sub-key. The **V2** docs (2026-12-15) nest them under `mcp.servers`; see [`_shared/mcp-support.md`](../../_shared/mcp-support.md).
 
 ```json
 {

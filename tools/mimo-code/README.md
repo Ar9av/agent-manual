@@ -48,6 +48,22 @@ snapshots, written automatically by a dedicated checkpoint-writer subagent.
 ❌ **No declarative shell-hook system.** MiMo Code extends through npm plugins
 (`mimo plugin <module>`), not a lifecycle hook table with an exit-code contract.
 
+❓ **In-process TypeScript hooks exist in the source but are undocumented**
+(checked 2026-12-15; the docs site returned no hook content). As an OpenCode
+fork, `packages/cli/src/plugin/index.ts` triggers OpenCode-style
+`tool.execute.before` / `tool.execute.after` hooks for npm plugins, and also
+loads **file hooks** from `{hook,hooks}/*.{js,ts}` in each config directory
+(`~/.config/mimocode/`, `.mimocode/` up the tree; `~/.mimocode` is excluded).
+From the code, not docs:
+
+- File hooks have a **5 s timeout**. A throw or timeout rolls back the hook's
+  changes and **the tool call continues** (fails open).
+- After **3 consecutive failures** a file hook's circuit breaker opens and the
+  hook is skipped from then on, still without blocking.
+- So a security guard written as a file hook fails open on any error. Whether a
+  throw from an npm plugin's `tool.execute.before` blocks the call (as in
+  OpenCode) is not verified here.
+
 The builtin `evolve` skill is described as "total self-modification — rewrite any
 layer of the agent: tools, behavior hooks, knowledge, workflows, even the UI",
 which implies internal behavior hooks, but no external hook configuration
@@ -226,3 +242,4 @@ mimo run --model openai/gpt-5.4-mini "<task>"
 |-------|-----|
 | Docs | https://mimo.xiaomi.com/mimocode |
 | GitHub repo | https://github.com/XiaomiMiMo/MiMo-Code |
+| Plugin/file-hook runtime source (`tool.execute.before`, 5 s timeout, rollback + circuit breaker), read 2026-12-15 [github], not official docs | https://github.com/XiaomiMiMo/MiMo-Code/blob/HEAD/packages/cli/src/plugin/index.ts |

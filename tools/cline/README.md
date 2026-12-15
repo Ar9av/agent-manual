@@ -101,12 +101,12 @@ Files must be named exactly after the hook event (no extension, e.g. `PreToolUse
 
 | Event | When | Can Block? | Notes |
 |---|---|---|---|
-| `TaskStart` | A new task starts (not on resume) | ✅ (`cancel: true`) | |
-| `TaskResume` | An existing task is resumed | ✅ | |
+| `TaskStart` | A new task starts (not on resume) | ✅ (`cancel: true`) in the VS Code extension | In the CLI/SDK hook layers run-start hooks are fire-and-forget unless the host opts into blocking |
+| `TaskResume` | An existing task is resumed | ✅ in the VS Code extension | Same CLI/SDK caveat as `TaskStart` |
 | `TaskCancel` | A task is cancelled / aborted mid-work | ❌ (documented as "NOT cancellable") | Only fires if there was active/started work |
 | `TaskComplete` | A task is marked complete | ✅ (per shared schema) | Documented as "coming soon" in the source README |
 | `UserPromptSubmit` | User submits a prompt (initial task, resume, or feedback) | ✅ | |
-| `PreToolUse` | Before a tool executes | ✅ | Cannot alter the tool's already-decided parameters, only block or inject context for future turns |
+| `PreToolUse` | Before a tool executes | ✅ (`cancel: true`; blocking in every host) | Cannot alter the tool's already-decided parameters, only block or inject context for future turns |
 | `PostToolUse` | After a tool completes | ❌ (informational; can still return `cancel`, but tool already ran) | |
 | `PreCompact` | Before conversation context is compacted/truncated | ❓ | Documented as "coming soon" in the source README |
 
@@ -151,12 +151,17 @@ The documented mechanism is **JSON-field-based, not exit-code-based** — hooks 
 |---|---|
 | stdout JSON `"cancel": false` (or omitted) | Allow execution to continue |
 | stdout JSON `"cancel": true` | Block execution; `errorMessage` shown to user |
-| Hook exceeds 30 s (default; `HOOK_EXECUTION_TIMEOUT_MS`) | Times out |
+| Hook exceeds 30 s in the VS Code extension (`HOOK_EXECUTION_TIMEOUT_MS`), 120 s in the CLI/SDK hook layers | Times out; ❓ whether the tool then runs or is blocked is not documented |
+| Non-zero exit, crash, or invalid / missing JSON | ❓ Not documented. Exit codes are not part of the contract, so don't rely on them to block; always print `{"cancel": true}` |
 | `contextModification` > 50 KB (default; `MAX_CONTEXT_MODIFICATION_SIZE`) | Truncated/limited |
 
 ### Example Config
 
-No JSON hook-registration config exists — hooks are auto-discovered by filename/path, not declared in a settings file. Example script (`.clinerules/hooks/PreToolUse`):
+No JSON hook-registration config exists — hooks are auto-discovered by filename/path, not declared in a settings file. There is no matcher: every `PreToolUse` hook sees every tool and must filter on `preToolUse.toolName` itself.
+
+> **Tool names differ by host.** The official example below matches `write_to_file` (the extension's XML-style name). The CLI/SDK `ClineCore` runtime names tools `run_commands` (shell), `editor` / `apply_patch` (edits), `read_files`, etc., so a check for `write_to_file` or `execute_command` never fires there. Match both sets. ❓ The docs don't say which names the current VS Code extension reports to file hooks.
+
+Example script (`.clinerules/hooks/PreToolUse`):
 
 ```bash
 #!/usr/bin/env bash
@@ -172,7 +177,7 @@ fi
 echo '{"cancel": false}'
 ```
 
-Separately, the SDK (`@cline/sdk`) exposes a **lower-level plugin hook system** with different event names (`session_start`, `run_start`, `iteration_start`, `turn_start`, `before_agent_start`, `tool_call_before`, `tool_call_after`, `turn_end`, `stop_error`, `iteration_end`, `run_end`, `session_shutdown`, `error`), configurable per-hook with `mode: "blocking"|"async"`, `timeoutMs`, `retries`, `retryDelayMs`, `failureMode: "fail_open"|"fail_closed"`, `maxConcurrency`, and `queueLimit`. This is a programmatic API for building custom agents/plugins, distinct from the file-based `.clinerules/hooks/` feature above. ❓ Full input/output schema for this SDK-level hook API was not available from the fetched docs pages.
+Separately, the SDK (`@cline/sdk`) exposes **plugin hooks** (functions in an `AgentPlugin`'s `hooks` object; the docs' `features/hooks` page now redirects here). Current documented hooks: `beforeRun`, `afterRun`, `beforeModel`, `afterModel`, `beforeTool`, `afterTool`, `onEvent`. Block a tool from `beforeTool` with `{ skip: true, reason }` (reason goes to the model), or force approval with `{ policy: { autoApprove: false } }`; `input` replaces the tool input. Each plugin hook call has a **3-second timeout**; on throw, reject, or timeout the session's `hookErrorMode` decides: `"ignore"` (**default; fail open**, the run continues as if the hook returned nothing) or `"throw"` (the run fails). The snake_case stage list (`tool_call_before`, …) and per-hook `failureMode` options described in an earlier version of this page no longer appear on the SDK plugins page. ❓ Whether they remain as a lower-level API is undocumented.
 
 ---
 
@@ -195,7 +200,7 @@ Per the classic/extension tool surface (XML-style tool names used in the agent l
 | `use_skill` | Load and activate a Skill (`SKILL.md`) |
 | `use_subagents` | Spawn parallel read-only research subagents |
 
-The SDK's `ClineCore` engine documents a smaller, renamed built-in toolset for programmatic use: `bash`, `editor`, `read_files`, `apply_patch`, `search`, `fetch_web`, `ask_question`. The tools-reference docs now explicitly address this: "older docs/examples reference XML-style names like `read_file`, `replace_in_file`, or `execute_command`. Current SDK/ClineCore runtime uses the built-in tool names listed above" — i.e. `read_files`, `apply_patch`, and `bash` are the modern equivalents of `read_file`/`replace_in_file`(+`write_to_file`)/`execute_command`. ❓ A full 1:1 mapping for every remaining tool (e.g. `search_files`/`list_files`/`list_code_definition_names` vs. `search`) is still not spelled out.
+The SDK's `ClineCore` engine (used by the CLI) documents a smaller, renamed built-in toolset: `read_files`, `search_codebase`, `run_commands`, `fetch_web_content`, `apply_patch`, `editor`, `skills`, `ask_question`, `submit_and_exit` (a session offers `editor` or `apply_patch`, never both). The tools-reference docs say older docs/examples use XML-style names like `read_file`, `replace_in_file`, `execute_command`, or `use_skill`, while the current runtime uses the names above — i.e. `read_files`, `apply_patch`/`editor`, `run_commands`, and `skills` are the modern equivalents of `read_file`, `replace_in_file`(+`write_to_file`), `execute_command`, and `use_skill`. ❓ A full 1:1 mapping for every remaining tool (e.g. `search_files`/`list_files`/`list_code_definition_names` vs. `search`) is still not spelled out.
 
 ---
 
@@ -271,14 +276,14 @@ The **SDK** additionally exposes an `AgentPlugin` model for building custom mult
 | Global/project config file locations | https://docs.cline.bot/getting-started/config | 2026-08-15 | [official] |
 | Config file locations by component (canonical table incl. workflows path) | https://docs.cline.bot/customization/overview | 2026-08-15 | [official] |
 | Rules (`.clinerules`) reference | https://docs.cline.bot/customization/cline-rules | 2026-08-15 | [official] |
-| Hooks feature page (redirects to SDK plugins for schema) | https://docs.cline.bot/features/hooks | 2026-08-15 | [official] |
-| Hooks — full event list, JSON schema, examples (in-repo docs) | https://github.com/cline/cline/blob/main/.clinerules/hooks/README.md | 2026-08-15 | [github] |
+| Hooks feature page (now 30x-redirects to `/customization/hooks`, a stub pointing at SDK Plugins) | https://docs.cline.bot/customization/hooks | 2026-12-15 | [official] |
+| Hooks — full event list, JSON schema, examples, 30 s / 120 s timeouts, CLI run-start hooks fire-and-forget (in-repo docs) | https://github.com/cline/cline/blob/main/.clinerules/hooks/README.md | 2026-12-15 | [github] |
 | Hooks v3.36 announcement | https://cline.bot/blog/cline-v3-36-hooks | 2026-08-15 | [official] |
-| SDK plugins / low-level hook stages | https://docs.cline.bot/sdk/plugins | 2026-08-15 | [official] |
+| SDK plugins (hook list, `beforeTool` skip, 3 s hook timeout, `hookErrorMode` default `ignore`) | https://docs.cline.bot/sdk/plugins | 2026-12-15 | [official] |
 | Subagents reference | https://docs.cline.bot/features/subagents | 2026-08-15 | [official] |
 | MCP server configuration | https://docs.cline.bot/mcp/configuring-mcp-servers | 2026-08-15 | [official] |
 | Skills reference | https://docs.cline.bot/customization/skills | 2026-08-15 | [official] |
-| Tools reference (extension tool list) | https://docs.cline.bot/tools-reference/all-cline-tools | 2026-08-15 | [official] |
+| Tools reference (ClineCore tool names incl. `run_commands`; legacy-name note) | https://docs.cline.bot/tools-reference/all-cline-tools | 2026-12-15 | [official] |
 | Workflows / slash commands (behavior; does not document file locations — see config-locations row above) | https://docs.cline.bot/core-workflows/using-commands | 2026-08-15 | [official] |
 | GitHub repo (license, monorepo layout: apps/cli, apps/vscode, sdk/) | https://github.com/cline/cline | 2026-08-15 | [github] |
 | "Return to the primitives" CLI philosophy post | https://cline.bot/blog/cline-cli-return-to-the-primitives | 2026-08-15 | [official] |

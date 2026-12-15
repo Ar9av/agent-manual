@@ -6,9 +6,11 @@
 
 ## Links
 
-- Manual (docs): https://ampcode.com/manual
-- Plugin API reference: https://ampcode.com/manual/plugin-api
-- Appendix (stream JSON / tool list): https://ampcode.com/manual/appendix
+- Docs (formerly the Manual; `/manual` now redirects to `/docs`): https://ampcode.com/docs
+- Plugins guide: https://ampcode.com/docs/customize/plugins
+- Plugin API reference: https://ampcode.com/docs/plugin-api
+- Tools: https://ampcode.com/docs/tools
+- Settings: https://ampcode.com/docs/cli/settings
 - News / company spinoff: https://ampcode.com/news/amp-inc
 - npm package: https://www.npmjs.com/package/@ampcode/cli
 
@@ -81,21 +83,32 @@ When making commits, see @doc/git-commit-instructions.md.
 
 | Location | Scope |
 |----------|-------|
-| `.amp/plugins/*.ts` | Project |
-| `~/.config/amp/plugins/*.ts` | User (macOS/Linux) |
-| `%USERPROFILE%\.config\amp\plugins\*.ts` | User (Windows) |
+| `.amp/plugins/` | Project |
+| `$XDG_CONFIG_HOME/amp/plugins/`, else `~/.config/amp/plugins/` (macOS/Linux) | System (this machine) |
+| `%USERPROFILE%\.config\amp\plugins\` | System (Windows) |
+| Personal Settings → Plugins | Personal (hosted repo; applies everywhere you use Amp) |
+| Workspace Settings → Plugins | Workspace (admin-managed; applies to every member) |
 
-Reload after edits with `plugins: reload` from the command palette; `plugins: list` shows loaded plugins, their registered events, commands, and tools.
+A plugin is a single `.ts`/`.js` file or a directory with `index.ts`/`index.js`; plugins run under Bun. Same-name precedence: project, system, personal, then workspace. Reload after edits with **Reload Configuration** (CLI: `thread: reload configuration`); `plugins: list` or `amp plugins list` shows loaded plugins, their sources, registered events, commands, and tools.
 
 ### Lifecycle events (`amp.on(event, handler)`)
+
+6 events (the `PluginEventMap` in the API reference):
 
 | Event | When | Can block/modify? |
 |-------|------|-----------|
 | `session.start` | A thread session starts (new message or thread opened) | ❌ fire-and-forget |
-| `tool.call` | Before a tool executes | ✅ handler returns `{ action: 'allow' \| 'reject-and-continue' \| 'modify' \| 'synthesize' \| 'error' }` |
-| `tool.result` | After a tool executes | ✅ can modify the returned result |
-| `agent.start` | User submits a prompt | ✅ can append context messages |
-| `agent.end` | Agent finishes handling a prompt | ✅ can return `{ action: 'continue', userMessage }` to trigger a follow-up turn |
+| `tool.call` | Before a tool executes | ✅ handler returns `{ action: 'allow' }`, `{ action: 'reject-and-continue', message }` (block, agent continues), `{ action: 'modify', input }`, `{ action: 'synthesize', result: { output, exitCode? } }` (skip the tool), or `{ action: 'error', message }` (stops the thread worker) |
+| `tool.result` | After a tool executes, before the model sees the result | ✅ return a replacement `{ status, output }` |
+| `agent.start` | User submits a prompt | ✅ can append a message to the user turn |
+| `agent.end` | Agent finishes handling a prompt | ✅ can return `{ action: 'continue', userMessage }` to trigger a follow-up turn (ignored after 5 consecutive plugin continuations by default) |
+| `changes.prompt` | Amp builds the Ship / Push to Branch prompt | ✅ return `{ append }` to add instructions |
+
+**`tool.call` blind spots (official):** it fires only for tools that run in the CLI, an orb, or a runner: built-ins such as `shell_command`, `Read`, `edit_file`, `create_file`, MCP servers configured on that machine, and plugin tools (including calls from a `Task` subagent). It does **not** fire for tools that run on Amp's servers: `Task` itself, `code_exec`, `tool_search`, `skill`, `read_thread`, `create_thread`, `painter`, `view_media`, and tools from MCP servers connected in Amp settings. A policy plugin cannot see or block those.
+
+**Shell tool name:** the docs name the built-in shell tool `shell_command`, while `amp.helpers.shellCommandFromToolCall(event)` is documented as handling "a Bash or shell_command tool call". Match both names, or use the helper; a check for only one name can miss shell calls.
+
+**Failure behavior:** ❓ The docs do not say what happens when a `tool.call` handler throws, hangs, or returns an invalid value (fail open vs closed), and give no handler timeout. Handlers on the same event from different plugins run in an undefined order.
 
 ### Core plugin API
 
@@ -131,15 +144,15 @@ Amp previously had a "Toolboxes" extensibility mechanism; it is **no longer supp
 
 ### Legacy permission settings (still read, superseded by plugins)
 
-`amp.permissions`, `amp.guardedFiles.allowlist`, and `amp.dangerouslyAllowAll` settings keys provide a simpler allow/deny rule system. By default, Amp does **not** ask for approval before running tools; the plugin `tool.call` event is the more powerful/current way to gate tool execution.
+`amp.permissions`, `amp.guardedFiles.allowlist`, and `amp.dangerouslyAllowAll` settings keys provide a simpler allow/deny rule system. ❓ As of 2026-12-15 the settings reference no longer lists `amp.permissions` or `amp.guardedFiles.allowlist` (only `amp.dangerouslyAllowAll`, which is ignored in workspace settings), so don't rely on them. By default, Amp does **not** ask for approval before running tools; the docs point to a custom policy plugin (`tool.call`) to control tool use.
 
 ## Built-in Tools
 
-Run `amp tools list` in the CLI for the authoritative, live list. Documented tool names (from the manual and `--stream-json` output examples):
+Run `amp tools list` in the CLI for the authoritative, live list (`amp tools show <name> --json` for one tool). Documented tool names (from the docs and `--stream-json` output examples; the old appendix page is gone):
 
 | Tool | Description |
 |------|-------------|
-| `Bash` | Execute shell commands |
+| `shell_command` | Execute shell commands (the plugin helper also recognizes `Bash`, the name in earlier stream-json examples) |
 | `Read` | Read file contents |
 | `create_file` | Create new files |
 | `edit_file` | Modify existing files |
@@ -243,8 +256,12 @@ There is no separate persistent "subagent profile" config file analogous to Devi
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Owner's Manual (install, config paths, AGENTS.md, MCP, tools, subagents, threads) | https://ampcode.com/manual | 2026-07-23 | [official] |
-| Plugin API reference (lifecycle events, `amp.on`/`registerTool`/`registerCommand`) | https://ampcode.com/manual/plugin-api | 2026-07-23 | [official] |
-| Appendix (stream-json examples, built-in tool names) | https://ampcode.com/manual/appendix | 2026-07-23 | [official] |
+| Docs home (`/manual` now redirects here) | https://ampcode.com/docs | 2026-12-15 | [official] |
+| Plugin API reference (6-event `PluginEventMap`, `ToolCallResult` actions, `tool.call` scope; moved from `/manual/plugin-api`) | https://ampcode.com/docs/plugin-api | 2026-12-15 | [official] |
+| Plugins guide (locations, precedence, reload, `shell_command`, server-side tools not hooked) | https://ampcode.com/docs/customize/plugins | 2026-12-15 | [official] |
+| Tools (no approval by default; policy via plugin) | https://ampcode.com/docs/tools | 2026-12-15 | [official] |
+| Settings reference (settings keys; workspace-ignored keys) | https://ampcode.com/docs/cli/settings | 2026-12-15 | [official] |
+| Appendix (stream-json examples, built-in tool names; now redirects to the bug-report page) | https://ampcode.com/manual/appendix | 2026-07-23 | [official] |
 | Company spinoff announcement | https://ampcode.com/news/amp-inc | 2026-07-23 | [official] |
 | Why Sourcegraph and Amp are becoming independent companies | https://sourcegraph.com/blog/why-sourcegraph-and-amp-are-becoming-independent-companies | 2026-07-23 | [official] |
 | npm package `@sourcegraph/amp` (legacy name, historical) | https://www.npmjs.com/package/@sourcegraph/amp | 2026-07-23 | [official] |

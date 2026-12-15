@@ -347,7 +347,7 @@ statusMessage = "optional UI text"
 | `PostToolUse` | After tool execution | ❌ | + `tool_name`, `tool_input`, `tool_response` |
 | `Stop` | Agent finishes response | ❌ | `cwd`, `session_id` |
 
-**Tool matchers:** internal tool names (`fs_read`, `fs_write`, `execute_bash`, `use_aws`), categories (`@builtin`, `@mcp`), or glob patterns.
+**Tool matchers:** internal tool names (`fs_read`, `fs_write`, `execute_bash`, `use_aws`), categories (`@builtin`, `@mcp`), or glob patterns. In the V3 format, match the `shell` category, which works in both formats (`execute_bash` / `execute_cmd` are aliases). See [`tools/kiro/`](../tools/kiro/), re-checked 2026-12-15.
 
 ### Hook Events — IDE
 | Trigger | When | Can Block |
@@ -482,7 +482,7 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 | `TodoWrite` | Task tracking (auto-included for all droids) |
 
 **Tool category shortcuts:** `read-only` (Read, LS, Grep, Glob) | `edit` (Create, Edit, ApplyPatch) | `execute` (Execute) | `web` (WebSearch, FetchUrl) | `mcp` (dynamic)
-**MCP tool pattern:** `mcp__<server>__<tool>`
+**MCP tool pattern:** `<server>___<tool>` (three underscores). Regex hook matchers test this form, so `mcp__.*` matches nothing; an exact-name matcher also accepts `mcp__<server>__<tool>`. [official: https://docs.factory.com/harness/hooks, fetched 2026-12-15]
 
 ### Hook Events
 | Event | When | Can Block | Exit 2 behavior |
@@ -654,10 +654,10 @@ hooks_auto_accept: false   # or --accept-hooks flag / HERMES_ACCEPT_HOOKS=1
 ### Built-in Tools
 | Tool | Specification | Description |
 |------|---------------|-------------|
-| `bash` | `command` | Run terminal commands on the host |
-| `read_file` | `path` | Retrieve raw contents of files (text/images) |
-| `write_file` | `path`, `content` | Write or overwrite files in the workspace |
-| `edit_file` | `path`, `edits` | Apply targeted edits to a file |
+| `exec` | `command` | Run shell commands on the host (a guard matching `bash` never fires; re-checked 2026-12-15) |
+| `read` | `path` | Retrieve raw contents of files (text/images) |
+| `write` | `path`, `content` | Write or overwrite files in the workspace |
+| `edit` | `path`, `edits` | Apply targeted edits to a file |
 | `search` | `query`, `glob` | Find symbols and matches using ripgrep |
 | `web_fetch` | `url` | Retrieve HTML/Markdown from remote pages |
 | `apply_patch` | `input` | Apply multi-file diff patches via unified patch block |
@@ -1655,7 +1655,7 @@ Hosted cloud service — **no local config file**. Hooks are edited in the porta
 | Event | When | Can Block |
 |-------|------|-----------|
 | `Stop` | Agent is about to return its final response | ✅ — reject (with `reason`) to force continuation |
-| `PostToolUse` | A tool finishes executing successfully | ✅ — block result or inject `additionalContext` |
+| `PostToolUse` | A tool finishes executing successfully | ⚠️ withholds the result or injects `additionalContext`; the command **has already run**, so this is not a pre-tool block (there is none) |
 
 **Hook types:** `prompt` (LLM evaluation, uses `$ARGUMENTS` for context injection) or `command` (bash/Python in a sandboxed code interpreter).
 **Input format:** JSON — prompt hooks via `$ARGUMENTS`, command hooks via stdin. `execution_summary` is a file path to the transcript (prompt hooks additionally get `ReadFile`/`GrepSearch` tools).

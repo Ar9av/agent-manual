@@ -2,6 +2,8 @@
 
 > xAI's terminal-based coding agent (harness + fullscreen TUI) for Grok models; open-sourced (source-available, non-community-governed) on July 15, 2026.
 
+> **Note:** Cursor now carries the Grok Build brand too ("Cursor is now Grok Build"). Its editor and Agents Window hooks are documented at docs.grok.com and covered on the [`cursor`](../cursor/) page. This page covers xAI's terminal harness. Checked 2026-12-15.
+
 **Vendor:** xAI (SpaceXAI) | **License:** Apache License 2.0 (first-party code; third-party code retains original licenses, per repo `NOTICE`/docs) | **Runtime:** Rust (native binary; ~1M-line Rust workspace), cross-platform (macOS, Linux, Windows best-effort)
 
 ## Links

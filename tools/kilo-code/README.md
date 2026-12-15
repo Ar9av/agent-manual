@@ -67,7 +67,7 @@ The CLI additionally supports `.claude/` and `.agents/` directories for cross-to
 
 ## Hooks
 
-Kilo Code (CLI) has **no Claude-Code-style shell-hook system** (no JSON-over-stdin / exit-code-2-to-block contract). Instead, automation/extensibility is exposed through a **TypeScript/JavaScript Plugin API** — plugins are code modules that subscribe to internal lifecycle/event callbacks, not standalone shell scripts driven by exit codes. There is also a narrower **Agent Manager setup-script** mechanism for worktree bootstrap (not a general hook system).
+Kilo Code (CLI) has **no Claude-Code-style shell-hook system** (no JSON-over-stdin / exit-code-2-to-block contract). Instead, automation/extensibility is exposed through a **TypeScript/JavaScript Plugin API** — plugins are code modules that subscribe to internal lifecycle/event callbacks, not standalone shell scripts driven by exit codes. There is also a narrower **Agent Manager setup-script** mechanism for worktree bootstrap (not a general hook system). Re-checked 2026-12-15: Kilo's Claude Code migration guide says Kilo has no shell-command, HTTP, MCP-tool, prompt or agent hook types and tells you to rewrite Claude hooks as plugins in `.kilo/plugin/`; the `Kilo-Org/kilocode` repo tree has no `hooks.json` loader either.
 
 ### Supported Events (Plugin API lifecycle hooks)
 
@@ -83,6 +83,7 @@ Kilo Code (CLI) has **no Claude-Code-style shell-hook system** (no JSON-over-std
 | `command.execute.before` | Before a slash command executes (e.g. `/commit`) | ❌ (mutate resulting `parts` only; not documented as blockable) |
 | `shell.env` | Modify shell environment | n/a |
 | `auth` / `provider` | Register auth flows / dynamic model catalogs | n/a |
+| `experimental.chat.messages.transform`, `experimental.chat.system.transform`, `experimental.session.compacting`, `experimental.compaction.autocontinue`, `experimental.text.complete` | Experimental transforms | ❓ (not described as blocking) |
 
 Confirmed via direct quotes from the Plugins doc: `tool.execute.before` demonstrates blocking with a documented example (`throw new Error('reading .env files is blocked')`), and `permission.ask` explicitly "auto-allow[s] or auto-den[ies] permission prompts." No other hook's description mentions a block/cancel/deny mechanism — `chat.*` and `command.execute.before` are described only as inspect/mutate hooks. There is still no formal "can block / exit-code" contract table the way Claude Code documents it; the above is derived from each hook's prose description, not a single canonical semantics reference.
 
@@ -114,6 +115,8 @@ export default { id: "my-plugin", server: myPlugin }
 ### Exit Code Behavior
 
 Not applicable — plugins run in-process; there is no documented exit-code contract for the Plugin API.
+
+**Failure behavior: ❓.** The Plugins page (2026-12-15) does not say what happens when a hook throws something other than the intended block, is slow, or hangs, and documents no hook timeout. Treat it as unknown and keep `tool.execute.before` guards simple. The docs' examples key on `input.tool`, with `"bash"` for the shell tool and `"read"` for file reads. The page does not mention loading Claude Code hooks (`.claude/settings.json`) or any `hooks.json`.
 
 ### Setup Scripts (separate, narrower mechanism)
 
@@ -266,7 +269,8 @@ Invocation: primary agents can auto-delegate to subagents via the `task` tool wh
 | Marketplace / Skills | https://kilo.ai/docs/customize/marketplace | 2026-08-15 | [official] |
 | Automate index | https://kilo.ai/docs/automate | 2026-08-15 | [official] |
 | Agent Manager (setup scripts) | https://kilo.ai/docs/automate/agent-manager | 2026-08-15 | [official] |
-| Plugins (Plugin API / lifecycle hooks) | https://kilo.ai/docs/automate/extending/plugins | 2026-08-15 | [official] |
+| Plugins (Plugin API / lifecycle hooks, experimental hooks, `bash` tool name; silent on failure/timeout) | https://kilo.ai/docs/automate/extending/plugins | 2026-12-15 | [official] |
+| Claude Code migration guide (no shell-command hook types; rewrite as plugins) | https://kilo.ai/articles/claude-code-to-kilo-code-migration-guide | 2026-12-15 (search summary) | [official] |
 | Tools list | https://kilo.ai/docs/automate/tools | 2026-08-15 | [official] |
 | MCP overview | https://kilo.ai/docs/automate/mcp/overview | 2026-08-15 | [official] |
 | MCP: Using MCP in Kilo Code (config schema) | https://kilo.ai/docs/automate/mcp/using-in-kilo-code | 2026-08-15 | [official] |

@@ -78,14 +78,34 @@ the built-in one.
 
 ## Hooks
 
-❌ **No hook system shipped.** Extensibility is through **extensions**:
+⚠️ **No shell-command hooks, but in-process Python hooks exist** (official
+extensions guide, 2026-12-15; this replaces the earlier "❌ no hook system"
+claim). Hooks are registered by an **extension** — a Python file with
+`setup(tau)` that calls `tau.on("<event>", handler)`:
 
 ```sh
 tau install SOURCE [--force]   # Install a trusted local or Git extension
+tau -e PATH                    # Load one extension for this run
 ```
 
-Note the word *trusted* — extensions are installed from a local path or Git
-source with no documented sandbox or review gate.
+| Hook | Handler may return | Blocks? |
+|------|--------------------|---------|
+| `tool_call` | `ToolCallHookResult(block, reason, arguments)` | ✅ `block=True` stops the tool; `reason` goes to the model; `arguments` rewrites the call |
+| `tool_result` | `ToolResultHookResult(content, details)` | ❌ rewrites the result |
+| `input` | `InputHookResult(action, text, message)` | `action="handled"` consumes the prompt without a run; `"transform"` rewrites it |
+| `session_start` / `session_shutdown` | — | ❌ |
+
+Plus observe-only stream events (`agent_start`, `turn_start`/`turn_end`,
+`tool_execution_start`/`_end`, `compaction_start`/`_end`, …).
+
+- **Failure mode:** a `tool_call` handler that raises **blocks the tool
+  (fail-closed)**. Every other handler failure is recorded as a diagnostic and
+  ignored. No per-hook timeout is documented.
+- The shell tool name is `bash` (`event.tool_name == "bash"`, command in
+  `event.arguments["command"]`); see `examples/extensions/permission_gate.py`.
+- User extensions go in `~/.tau/extensions/`. **Project extensions need
+  explicit trust** via `--project-extensions`. Extensions are plain Python with
+  your privileges: no sandbox.
 
 ## Built-in Tools
 
@@ -177,3 +197,5 @@ tau -p --provider openai --model gpt-5.4-mini "<task>"
 | Docs | http://twotimespi.dev/ |
 | Providers and models | https://twotimespi.dev/guides/providers-and-models/ |
 | GitHub repo | https://github.com/huggingface/tau |
+| Extensions guide: `tool_call`/`tool_result`/`input` hooks, crashing `tool_call` blocks, `--project-extensions` trust — fetched 2026-12-15 [official] | https://twotimespi.dev/guides/extensions/ (source: https://github.com/huggingface/tau/blob/HEAD/website/content/guides/extensions.md) |
+| `permission_gate.py` example (`bash` tool name, `block=True`) — fetched 2026-12-15 [official] | https://github.com/huggingface/tau/blob/HEAD/examples/extensions/permission_gate.py |

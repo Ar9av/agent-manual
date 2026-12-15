@@ -4,7 +4,7 @@
 
 **Vendor:** Paseo (`getpaseo`, Mo Boudra) | **License:** Apache-2.0 | **Runtime:** Node.js/TypeScript (`@getpaseo/cli`), Electron desktop app, Expo mobile app, Docker image
 
-> **Not a coding agent.** Paseo ships no model of its own and no built-in `Read`/`Write`/`Bash` tools. It is a **daemon + client** harness that launches, supervises, and multiplexes the agent CLIs you already have installed. It appears in this almanac because it has its own config file, lifecycle hook system, MCP server, and skills — the same surfaces the agent pages document. Version documented: **v0.8.0** (2026-09-10).
+> **Not a coding agent.** Paseo ships no model of its own and no built-in `Read`/`Write`/`Bash` tools. It is a **daemon + client** harness that launches, supervises, and multiplexes the agent CLIs you already have installed. It appears in this almanac because it has its own config file, lifecycle hook system, MCP server, and skills — the same surfaces the agent pages document. Version documented: **v0.8.0** (2026-09-10); the Hooks section was updated for the 0.14+ `addHook` API on 2026-12-15.
 
 ## Links
 
@@ -92,15 +92,40 @@ Paseo also sets `PASEO_AGENT_ID` and `PASEO_AGENT_CWD` in every launched agent's
 
 ## Instruction File
 
-None of its own. Each launched agent reads **its own** instruction file (`CLAUDE.md`, `AGENTS.md`, …) from the workspace directory. Paseo can inject a `systemPrompt` per agent through `agents.providers` config, agent profiles, or the `agent.create` hook.
+None of its own. Each launched agent reads **its own** instruction file (`CLAUDE.md`, `AGENTS.md`, …) from the workspace directory. Paseo can inject a `systemPrompt` per agent through `agents.providers` config, agent profiles, or the `agent.create.before` hook (v0.8: `agent.create`).
 
 ## Hooks
 
-Paseo's hook system lives in **TypeScript plugins**, not in a config-file matcher table. A plugin's `index.server.ts` exports `contribute(server)` and registers callbacks with `server.on()` (events, observe-only) and `server.before()` (gates, can rewrite the request). Hooks run **on the daemon** whenever the plugin is enabled — no client needs to be connected.
+Paseo's hook system lives in **TypeScript plugins**, not in a config-file matcher table. A plugin's `index.server.ts` exports `contribute(server)` and registers callbacks with `server.addHook()` (0.14+; see below). Older plugins used `server.on()` (events, observe-only) and `server.before()` (gates, can rewrite the request). Hooks run **on the daemon** whenever the plugin is enabled — no client needs to be connected.
+
+> **API changed (re-checked 2026-12-15).** Paseo 0.14+ registers hooks with `server.addHook(name, asyncHandler)`, which accepts **only the new names** below. `server.on` / `server.before` and the v0.8 names in the next two tables are deprecated, for removal after 2027-04-30. Set `requirements.paseo` in `paseo-plugin.json` to the release you build against.
+
+### Current hooks — `server.addHook(name, handler)` (16: 7 waiting, 9 notification)
+
+| Hook | Kind | Payload | Can change / block | Old name |
+|------|------|---------|--------------------|----------|
+| `workspace.create.before` | Waiting | `{ request }` | Entire request; throw to fail | `workspace.create` (before) |
+| `workspace.create.after` | Notification | `{ workspace }` | ❌ | `workspace.created` |
+| `workspace.archive.after` | Notification | `{ workspace }` | ❌ | `workspace.archived` |
+| `worktree.create.before` | Waiting | `{ request }` | Creation options and destination | — |
+| `worktree.create.after` | Waiting | `{ worktree }` | Files in the worktree; throw aborts and removes it | — |
+| `agent.create.before` | Waiting | `{ request: { config, env?, metadata, workspaceId } }` | Config except `cwd`; `env`; `metadata` | `agent.create` (before) |
+| `agent.create.after` | Notification | `{ agent }` | ❌ | `agent.created` |
+| `agent.open.before` | Waiting | `{ request }` | Launch-only `env`, `appendSystemPrompt`, `tools`, `mcpServers`, `wrap` | `agent.session_open` (before) |
+| `agent.close.after` | Notification | `{ agent }` | ❌ | `agent.closed` |
+| `agent.archive.after` | Notification | `{ agent, archivedAt }` | ❌ | `agent.archived` |
+| `agent.turn.before` | Notification | `{ agent, turnId }` | ❌ | `agent.turn_started` |
+| `agent.turn.after` | Notification | `{ agent, turnId, outcome }` | ❌ | `agent.turn_ended` |
+| `agent.permission.before` | Notification | `{ agent, request }` | ❌ (not awaited) | `agent.permission_requested` |
+| `agent.permission.after` | Notification | `{ agent, requestId, resolution }` | ❌ | `agent.permission_resolved` |
+| `terminal.create.before` | Waiting | `{ request }` | `env`, `wrap`; throw refuses the terminal | — |
+| `command.run.before` | Waiting | `{ request }` | `env`, `wrap`; throw stops setup/teardown | — |
+
+Paseo does **not** wait for notification hooks. `terminal.create.before` and `command.run.before` gate Paseo's own terminals and workspace scripts, not the launched agent's `Bash` tool calls. Plugin-defined tools attached in `agent.open.before` run in the plugin process with a 10-minute ceiling, separate from the 30 s hook timeout.
 
 Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo sees turns, permission requests, and agent/workspace creation, but individual `Bash`/`Read` tool calls stay inside the underlying agent CLI and must be intercepted with *that* tool's own hook system.
 
-### Supported Events — `server.on(name, cb)` (8)
+### Deprecated v0.8 events — `server.on(name, cb)` (8)
 
 | Event | Payload | Trigger | Can Block? |
 |-------|---------|---------|-----------|
@@ -115,7 +140,7 @@ Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo s
 
 `outcome` is `{ kind: "completed" }`, `{ kind: "failed", error }`, or `{ kind: "canceled", reason }`. Agent events exclude internal utility agents. Delivery is live and best-effort — no replay, persistence, or retry, and concurrent events may overlap.
 
-### Before Hooks — `server.before(name, cb)` (3)
+### Deprecated v0.8 before hooks — `server.before(name, cb)` (3)
 
 | Name | Request fields | Editable | Can Block? |
 |------|----------------|----------|-----------|
@@ -123,7 +148,7 @@ Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo s
 | `agent.session_open` | `agentId`, `workspaceId`, `provider`, `cwd`, `reason`, `purpose`, `env` | `env` only | ✅ (throw) |
 | `workspace.create` | `source`, optional `title`, `firstAgentContext` | Entire request | ✅ (throw) |
 
-Eleven hooks total. Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values.
+Eleven hooks total in v0.8 (16 under `addHook`). Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values. Under `addHook`, `env` accumulates across plugins; `tools` and `mcpServers` accumulate only within one plugin, and a name collision fails the session open.
 
 ### Ordering
 
@@ -141,7 +166,7 @@ Creation request
 
 | Condition | Result |
 |-----------|--------|
-| Before hook throws or returns invalid data | Operation fails; later callbacks do not run |
+| Before (waiting) hook throws, returns invalid data, or times out | Operation fails with `Plugin <id> <hook> failed: …`; later callbacks do not run |
 | Event handler throws | Logged against the plugin; original operation continues |
 | Hook timeout | 30 s; `context.signal` aborts. Before hook → pending operation fails; event handler → error logged |
 | Reload / disable / removal / shutdown | Remaining registrations removed, subprocess stopped, pending RPCs rejected |
@@ -153,7 +178,7 @@ Creation request
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 export default function contribute(server: PluginServerContext) {
-  server.before("agent.create", ({ request }) => {
+  server.addHook("agent.create.before", async ({ request }) => {   // was server.before("agent.create", …)
     if (request.config.provider !== "codex") return request;
     return {
       ...request,
@@ -178,6 +203,8 @@ export default function contribute(server: PluginServerContext) {
 
 ### Example: auto-answer a permission request
 
+Written against the deprecated v0.8 API. Under `addHook` the hook is `agent.permission.before` (payload `{ agent, request }`, not awaited); ❓ the docs extract we checked didn't show whether the `{ paseo }` context argument is unchanged.
+
 ```ts
 server.on("agent.permission_requested", async (event, { paseo }) => {
   const command = shellCommand(event.request);          // helper from plugin-examples/lifecycle-actions
@@ -191,7 +218,7 @@ server.on("agent.permission_requested", async (event, { paseo }) => {
 });
 ```
 
-Reference plugins: [`lifecycle-logger`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/lifecycle-logger) (all eleven hooks, redacted JSON logs), [`lifecycle-actions`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/lifecycle-actions), [`agent-configuration`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/agent-configuration). Read output with `paseo plugin logs <id>` or the host's `daemon.log`.
+Reference plugins: [`lifecycle-logger`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/lifecycle-logger) (redacted JSON logs of every hook), [`lifecycle-actions`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/lifecycle-actions), [`agent-configuration`](https://github.com/getpaseo/paseo/tree/main/plugin-examples/agent-configuration). Read output with `paseo plugin logs <id>` or the host's `daemon.log`.
 
 ### Plugin management
 
@@ -249,9 +276,9 @@ Custom profiles do **not** inherit `paseoTools` from `extends` — configure eac
 
 Paseo has no native tool surface to substitute — substitution semantics are whatever the launched agent enforces (see `_shared/mcp-tool-substitution.md` for the per-agent behavior). What Paseo controls is the *layer above*:
 
-- **Server trust**: MCP servers come from Paseo's own config or a plugin's `agent.create` hook, both of which are daemon-side and already trusted; there is no per-project auto-load path in Paseo itself.
+- **Server trust**: MCP servers come from Paseo's own config or a plugin's `agent.create.before` hook, both of which are daemon-side and already trusted; there is no per-project auto-load path in Paseo itself.
 - **Native tool disablement**: ❌ for the agent's own built-ins. ✅ for Paseo's injected catalog (`paseoTools.enabled: false` or `disabledTools`), and `toolPolicy` in `AgentSessionConfig` carries exact-tool preapprovals into the agent.
-- **Headless behaviour**: a pending permission request does not fail — it sits until answered. `paseo permissions` / `list_pending_permissions` / `respond_to_permission` or an `agent.permission_requested` hook can answer it programmatically, which is the practical way to run non-interactive.
+- **Headless behaviour**: a pending permission request does not fail — it sits until answered. `paseo permissions` / `list_pending_permissions` / `respond_to_permission` or an `agent.permission.before` hook (v0.8: `agent.permission_requested`) can answer it programmatically, which is the practical way to run non-interactive.
 
 ## Skills / Commands
 
@@ -313,7 +340,7 @@ Plugins get a pre-connected instance of the same SDK as `context.paseo`.
 ## Notes
 
 - Doc-only pass (2026-09-10) — sourced from official docs and the repo at `v0.8.0`; not sandbox live-verified like `tools/claude-code/` or `tools/openclaw/`.
-- Plugin API is versioned and still moving: `/docs/plugins/v0.7` and `/docs/plugins/v0.8` are separate references with a migration guide. Hook names/payloads above are v0.8.
+- Plugin API is versioned and still moving: `/docs/plugins/v0.7` and `/docs/plugins/v0.8` are separate references with a migration guide. The Hooks section now leads with the 0.14+ `addHook` names (https://paseo.sh/docs/plugins/hooks); the v0.8 names remain below it as deprecated.
 - Related: [`getpaseo/paseo-relay`](https://github.com/getpaseo/paseo-relay) (Elixir relay), [paseo-vscode](https://marketplace.visualstudio.com/items?itemName=hinnes.paseo-vscode) (third-party VS Code extension).
 
 ## Sources (Official)
@@ -323,6 +350,8 @@ Plugins get a pre-connected instance of the same SDK as `context.paseo`.
 | Docs home | https://paseo.sh/docs | [official] |
 | Configuration | https://paseo.sh/docs/configuration | [official] |
 | Plugin reference (hooks) | https://paseo.sh/docs/plugins/v0.8 | [official] |
+| Plugin hooks reference, `addHook` (16 hooks, rename table, failure rules, 30 s timeout), fetched 2026-12-15 | https://paseo.sh/docs/plugins/hooks | [official] |
+| Plugin quickstart (`pluginsEnabled`, `paseo-plugin.json`), fetched 2026-12-15 | https://paseo.sh/docs/plugins | [official] |
 | MCP tool reference | https://paseo.sh/docs/mcp | [official] |
 | Orchestration skills | https://paseo.sh/docs/skills | [official] |
 | Supported providers | https://paseo.sh/docs/supported-providers | [official] |

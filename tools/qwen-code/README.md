@@ -76,7 +76,7 @@ All found files are concatenated with separators indicating origin/path and inje
 
 Qwen Code has a hooks system that is **not inherited from Gemini CLI's `Before*/After*` naming** — it uses Claude-Code-style event names (`PreToolUse`, `PostToolUse`, `Stop`, etc.) and a richer set of executor types than either Gemini CLI or Claude Code documents publicly. Hooks are **enabled by default**; set `"disableAllHooks": true` at the top level of a settings file (alongside `"hooks"`) to disable all configured hooks without deleting their config.
 
-> **Live-tested 2026-07-23 on qwen-code v0.20.1 — fully confirmed on retest with a stronger model.** An initial pass with `gpt-4o-mini` in default (non-yolo) mode gave confusing, seemingly-fabricated results: the model narrated plausible "command succeeded" and "blocked by your hook" outcomes for the shell tool without a real `run_shell_command` tool call ever appearing in the session transcript or hook log. Root cause: **non-interactive mode (`-p`) requires explicit `-y`/`--yolo` for shell tool calls to auto-execute at all** — without it, tool approval silently cannot proceed in a non-interactive session, and the weaker model filled the gap by narrating a plausible-sounding result instead of surfacing the failure. Re-running with `qwen -y -p "..."` and `gpt-4o` (env: `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL=https://api.openai.com/v1`) gave a clean, fully-confirmed result: a `PreToolUse` hook matching `run_shell_command` fired correctly with the exact documented stdin schema (`hook_event_name`, `tool_name: "run_shell_command"`, `tool_input.command`, etc.), and a hook returning `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` genuinely blocked the shell command (the model reported it was "unable to run" the command). **Practical takeaway:** if you're scripting/testing Qwen Code hooks non-interactively, always pass `-y`, and don't trust a weak/cheap model's narration of tool outcomes as proof anything actually happened — check the hook's own logs or the session transcript.
+> **Live-tested 2026-07-23 on qwen-code v0.20.1 — fully confirmed on retest with a stronger model.** An initial pass with `gpt-4o-mini` in default (non-yolo) mode gave confusing, seemingly-fabricated results: the model narrated plausible "command succeeded" and "blocked by your hook" outcomes for the shell tool without a real `run_shell_command` tool call ever appearing in the session transcript or hook log. Root cause: **non-interactive mode (`-p`) requires explicit `-y`/`--yolo` for shell tool calls to auto-execute at all** — without it, tool approval silently cannot proceed in a non-interactive session, and the weaker model filled the gap by narrating a plausible-sounding result instead of surfacing the failure. Re-running with `qwen -y -p "..."` and `gpt-4o` (env: `OPENAI_MODEL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL=https://api.openai.com/v1`) gave a clean, fully-confirmed result: a `PreToolUse` hook matching `run_shell_command` fired correctly with the exact documented stdin schema (`hook_event_name`, `tool_name: "run_shell_command"`, `tool_input.command`, etc.), and a hook returning `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` genuinely blocked the shell command (the model reported it was "unable to run" the command). **Practical takeaway:** if you're scripting/testing Qwen Code hooks non-interactively, always pass `-y`; on current builds also approve the project hooks (or trust the folder) first, because unapproved `.qwen/settings.json` hooks silently do not run, even under `-y -p` (see "Project hooks need approval" below); and don't trust a weak/cheap model's narration of tool outcomes as proof anything actually happened — check the hook's own logs or the session transcript.
 
 ### Hook Executor Types
 
@@ -89,28 +89,37 @@ Qwen Code has a hooks system that is **not inherited from Gemini CLI's `Before*/
 
 ### Supported Events
 
+23 events in the official hooks doc (fetched 2026-12-15; it was 18 on 2026-07-23).
+
 | Event | When | Matcher Target | Can Block? |
 |-------|------|-----------------|-----------|
-| `PreToolUse` | Before tool execution | Tool id (regex) | ✅ via `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`) |
-| `PostToolUse` | After successful tool execution | Tool id (regex) | ✅ (documented as blockable; exact effect is post-hoc result mutation) |
+| `PreToolUse` | Before tool execution | Tool id (regex) | ✅ via `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`), or exit 2 |
+| `PostToolUse` | After successful tool execution | Tool id (regex) | ⚠️ partial: `decision:"block"`/`"deny"` **plus** `continue:false` replaces the result with an error; the tool has already run |
 | `PostToolUseFailure` | After tool execution fails | Tool id (regex) | ❌ |
-| `UserPromptSubmit` | After user submits a prompt | None | ✅ |
+| `PostToolBatch` | Once after every tool call in a batch resolves | None (always fires) | ✅ `decision:"block"`/`"deny"` or exit 2 stops the batch |
+| `UserPromptSubmit` | Before a fresh user message enters the model | None | ✅ |
+| `UserPromptExpansion` | After a slash command expands, before the prompt is sent | Command name without `/` (regex) | ✅ `decision:"block"`/`"deny"`, `continue:false` or exit 2 |
 | `SessionStart` | Session starts/resumes | Source: `startup`/`resume`/`clear`/`compact` (regex) | ❌ |
 | `SessionEnd` | Session ends | Reason: `clear`/`logout`/`prompt_input_exit`/etc. (regex) | ❌ |
+| `SessionDelete` | After a selected session is deleted | None | ❌ (runs detached; stdout not read) |
 | `MessageDisplay` | Repeatedly, as the reply streams | None | ❌ |
-| `Stop` | Before the agent concludes its response | None | ✅ |
+| `Stop` | Before the turn ends | None | ✅ `decision:"block"`/`"deny"` or exit 2 keeps Qwen working (capped by `stopHookBlockingCap`, default 8) |
 | `SubagentStart` | Subagent starts | Agent type (regex) | ❌ |
 | `SubagentStop` | Subagent finishes | Agent type (regex) | ✅ |
-| `StopFailure` | Turn ends via API error | Error type (regex) | ❌ (fire-and-forget; output/exit code ignored) |
-| `PreCompact` | Before conversation compaction | Trigger: `manual`/`auto` (exact match) | ❌ |
-| `PostCompact` | After compaction completes | Trigger (exact match) | ❌ (decision fields logged only) |
+| `StopFailure` | Turn ends via API error or `loop_detected` | Error type (regex) | ❌ (fire-and-forget; output/exit code ignored) |
+| `PreCompact` | Before conversation compaction | Trigger: `manual`/`auto` (exact match) | ✅ `decision:"block"`/`"deny"` or exit 2 stops the compaction |
+| `PostCompact` | After compaction completes | Trigger (exact match) | ❌ (output ignored) |
 | `Notification` | System notification sent | Type: `permission_prompt`/`idle_prompt`/`auth_success` (exact match) | ❌ |
-| `PermissionRequest` | Permission dialog shown | Tool id (regex) | ❌ |
-| `PermissionDenied` | Tool permission denied | Tool id (regex) | ❌ |
+| `PermissionRequest` | Permission dialog shown | Tool id (regex) | ✅ `hookSpecificOutput.decision.behavior: "deny"` |
+| `PermissionDenied` | AUTO-mode classifier denies a tool call | Tool id (regex) | ❌ (output and exit codes ignored) |
 | `TodoCreated` | New todo item created | None | ✅ (validation phase can block the write) |
 | `TodoCompleted` | Todo item marked complete | None | ✅ |
+| `InstructionsLoaded` | A context file such as `QWEN.md` (or an import) is loaded | File path (regex) | ❌ (output ignored) |
+| `FileChanged` | An explicitly watched file is added, modified or deleted | Basename (regex) | ❌ |
 
-Matcher syntax: `""` or `"*"` matches everything; standard regex for tool/subagent/session events (`^run_shell_command$`, `write_.*`, `(Bash|Explorer)`); exact-string match for `Notification`/`PreCompact`; no matcher support for `UserPromptSubmit`, `Stop`, `MessageDisplay`, `TodoCreated`, `TodoCompleted`. Tool hooks match against runtime tool ids (e.g. `write_file`); display names like `WriteFile` are accepted as compatibility aliases.
+Matcher syntax: `""` or `"*"` matches everything; otherwise an **unanchored** regex (`^run_shell_command$`, `read_.*`, `(write_file|edit)`), so `read` also matches `read_file`. Exact-string match for `Notification`/`PreCompact`; no matcher support for `UserPromptSubmit`, `Stop`, `MessageDisplay`, `PostToolBatch`, `SessionDelete`, `TodoCreated`, `TodoCompleted`. Tool hooks match against runtime tool ids (e.g. `write_file`, `run_shell_command`); display names like `WriteFile` and Claude-style names are accepted as aliases, so a `"Bash"` matcher matches `run_shell_command` (but not `monitor`).
+
+**Project hooks need approval.** Hooks in a project's `.qwen/settings.json` do not run until you approve the exact hooks configuration (or explicitly trust the folder). This applies in `-p`, piped stdin and ACP/SDK runs too; a changed config asks again.
 
 ### Hook Input (stdin JSON, command/http hooks)
 
@@ -150,15 +159,19 @@ Event-specific fields are appended per event; when running inside a subagent, `a
 }
 ```
 
-For `PreToolUse`, `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`) and `permissionDecisionReason` are the documented control fields (required); `updatedInput` can rewrite the tool's parameters before execution. `"ask"` falls back to `"deny"` in headless/subagent contexts that cannot prompt the user.
+For `PreToolUse`, `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`) and `permissionDecisionReason` are the documented control fields (required); `updatedInput` can rewrite the tool's parameters before execution. `"ask"` falls back to `"deny"` in headless (`-p`) runs and background subagents, and is treated as `"deny"` in ACP (IDE) sessions. Top-level `decision`/`reason` are "technically supported" but the doc names `hookSpecificOutput` as the official PreToolUse interface; use it.
 
 ### Exit Code Behavior (command hooks)
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success — stdout parsed as JSON to control behavior |
+| `0` | Success — a JSON object on stdout controls behavior; other stdout is plain text (context on `SessionStart`/`UserPromptSubmit`/`UserPromptExpansion`, a system message elsewhere) |
 | `2` | Blocking error — stdout ignored, stderr passed to the model as feedback |
-| Other | Non-blocking error — stderr shown only in debug mode; execution continues |
+| Other | Non-blocking error — stderr shown only in debug mode; execution continues (unless `onFailure: "block"`) |
+
+**Failure mode: fails open by default.** A hook that cannot start, exits non-0/non-2 (even after printing an allow), times out, or prints JSON-looking output that does not parse is a non-blocking error, and the tool runs. Set `"onFailure": "block"` on the hook to turn those failures into a deny on `PreToolUse`, `PostToolUse`, `PostToolBatch`, `UserPromptSubmit`, `UserPromptExpansion`, `PreCompact`, `PermissionRequest` and `TodoCreated` (synchronous command/HTTP hooks only). For `PreToolUse`/`PermissionRequest`, Qwen waits at most 60 s for the batch; a pending `"block"` hook at that deadline denies.
+
+**Timeouts:** `timeout` is in **seconds** — default 60 (command), 600 (HTTP), 30 (prompt). Legacy: a command-hook value of `1000` or more is still read as milliseconds.
 
 ### Example Config
 
@@ -167,13 +180,14 @@ For `PreToolUse`, `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`)
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "write_file",
+        "matcher": "^(write_file|run_shell_command)$",
         "hooks": [
           {
             "type": "command",
             "command": "$QWEN_PROJECT_DIR/.qwen/hooks/security-check.sh",
             "name": "security-check",
-            "timeout": 10000
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }
@@ -279,6 +293,7 @@ Qwen Code advertises SubAgents and "Agent Teams" with dynamic workflows, plus an
 | LICENSE | https://raw.githubusercontent.com/QwenLM/qwen-code/main/LICENSE | 2026-07-23 | [official] |
 | Hooks feature docs | https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/ | 2026-07-23 | [official] |
 | Hooks doc (GitHub source, full event/type/exit-code detail) | https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/hooks.md | 2026-07-23 | [official] |
+| Hooks doc re-check: 23 events, per-event blocking, `onFailure: "block"`, fail-open default, timeout seconds (60/600/30, legacy ≥1000 = ms), project-hook approval, `ask`→deny in headless/ACP, `Bash` alias for `run_shell_command` | https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/features/hooks.md | 2026-12-15 | [official] |
 | Settings/configuration reference | https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/ | 2026-07-23 | [official] |
 | Settings doc (GitHub source, context.fileName / precedence detail) | https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/configuration/settings.md | 2026-07-23 | [official] |
 | MCP feature docs (transports, config examples) | https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/ | 2026-07-23 | [official] |

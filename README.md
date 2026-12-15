@@ -22,54 +22,64 @@
 
 ## Tools Covered
 
+Status marks (checked 2026-12-15; each tool page cites the source): ⛔ discontinued or superseded · 🔁 renamed · 💤 dormant (no release in 10 months, not archived) · ⚠️ partly superseded.
+
 | Tool | Vendor | Config format | Hooks | MCP | Official docs |
 |------|--------|--------------|-------|-----|--------------|
 | [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (35 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
 | [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (14 events) | ✅ | [learn.chatgpt.com/docs/hooks](https://learn.chatgpt.com/docs/hooks) |
 | [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (14 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
-| [Gemini CLI](tools/gemini-cli/) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
+| [Gemini CLI](tools/gemini-cli/) ⚠️ partly superseded by Antigravity CLI (2026-06-18, consumer tiers) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
 | [Factory Droid](tools/factory-droid/) | Factory.ai | JSON | ✅ Full (9 events) | ✅ | [docs.factory.ai](https://docs.factory.ai) |
-| [Kiro IDE/CLI](tools/kiro/) | Amazon (AWS) | YAML | ✅ Full | ✅ | [kiro.dev/docs](https://kiro.dev/docs) |
+| [Kiro IDE/CLI](tools/kiro/) | Amazon (AWS) | JSON (`.kiro/hooks/*.json`) | ✅ Full (17 IDE triggers; CLI V3 PascalCase events) | ✅ | [kiro.dev/docs](https://kiro.dev/docs) |
 | [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full (20 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
-| [Grok Build Desktop (formerly Cursor)](tools/cursor/) | Grok Build (formerly Cursor / Anysphere) | JSON | ✅ Full (21 events) | ✅ | [docs.grok.com/build/agents-window/hooks](https://docs.grok.com/build/agents-window/hooks) (redirected from cursor.com/docs/hooks) |
-| [Hermes](tools/hermes/) | NousResearch | YAML | ✅ Full (❓ events) | ✅ | [hermes-agent.nousresearch.com](https://hermes-agent.nousresearch.com/docs) |
-| [Devin CLI](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (7 events) | ✅ | [cli.devin.ai/docs/extensibility/hooks](https://cli.devin.ai/docs/extensibility/hooks/overview) |
+| [Grok Build Desktop (formerly Cursor)](tools/cursor/) 🔁 | Grok Build (formerly Cursor / Anysphere) | JSON | ✅ Full (21 events) | ✅ | [docs.grok.com/build/agents-window/hooks](https://docs.grok.com/build/agents-window/hooks) (redirected from cursor.com/docs/hooks) |
+| [Hermes](tools/hermes/) | NousResearch | YAML | ✅ Full (shell hooks + ~50 plugin events; plugin `pre_tool_call` fails closed) | ✅ | [hermesagent.com](https://hermesagent.com/) |
+| [Devin CLI + Devin Desktop (ex-Windsurf)](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (10 events) | ✅ | [cli.devin.ai/docs/extensibility/hooks](https://cli.devin.ai/docs/extensibility/hooks/overview) |
 | [Pi Coding Agent](tools/pi-agent/) | earendil-works | JSON + YAML | ✅ Full (7 events) | ✅ | [pi.dev](https://pi.dev) |
 | [OpenCode](tools/opencode/) | OpenCode.ai | JSON | ✅ Via plugins | ✅ | [opencode.ai/docs](https://opencode.ai/docs) |
-| [OpenClaw](tools/openclaw/) | OpenClaw | YAML | ✅ Full (18 events via Plugin SDK) | ✅ | [docs.openclaw.ai](https://docs.openclaw.ai) |
-| [Trae](tools/trae/) | ByteDance | Markdown rules | ⚠️ Via MCP only | ✅ | [docs.trae.ai](https://docs.trae.ai) |
-| [Trae CN](tools/trae-cn/) | ByteDance | Markdown rules | ⚠️ Via MCP only | ✅ | [docs.trae.ai](https://docs.trae.ai) |
-| [Aider](tools/aider/) | Aider-AI | YAML | ❌ Not shipped | ❌ | [aider.chat/docs](https://aider.chat/docs/) |
+| [OpenClaw](tools/openclaw/) | OpenClaw | YAML | ✅ Full (43 hooks via Plugin SDK; `before_tool_call` fails closed) | ✅ | [docs.openclaw.ai](https://docs.openclaw.ai) |
+| [Trae](tools/trae/) | ByteDance | JSON (`.trae/hooks.json`) + Markdown rules | ✅ Full (6 events) | ✅ | [docs.trae.ai](https://docs.trae.ai) |
+| [Trae CN](tools/trae-cn/) | ByteDance | Markdown rules | ❓ Trae hooks; CN availability unconfirmed | ✅ | [docs.trae.ai](https://docs.trae.ai) |
+| [Aider](tools/aider/) 💤 | Aider-AI | YAML | ❌ Not shipped | ❌ | [aider.chat/docs](https://aider.chat/docs/) |
 | [Google Antigravity](tools/google-antigravity/) | Google | JSON / TOML | ✅ Full (6 events) | ✅ | [antigravity.google/docs/hooks](https://antigravity.google/docs/hooks/) |
-| [Amazon Q Developer CLI](tools/amazon-q-dev-cli/) | AWS | JSON | ✅ Full (5 events) | ✅ | [docs.aws.amazon.com](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line-installing.html) |
-| [Amp](tools/amp/) | Amp (ex-Sourcegraph) | JSON/JSONC | ⚠️ Plugin API (lifecycle events, no declarative hooks table) | ✅ | [ampcode.com/manual](https://ampcode.com/manual) |
-| [Goose](tools/goose/) | Agentic AI Foundation (ex-Block) | YAML | ✅ Full (11 events) | ✅ | [goose-docs.ai](https://goose-docs.ai/) |
+| [Amazon Q Developer CLI](tools/amazon-q-dev-cli/) ⛔ superseded by Kiro CLI | AWS | JSON | ✅ Full (5 events) | ✅ | [docs.aws.amazon.com](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line-installing.html) |
+| [Amp](tools/amp/) | Amp (ex-Sourcegraph) | JSON/JSONC | ⚠️ Plugin API (6 events; server-side tools never fire `tool.call`) | ✅ | [ampcode.com/docs](https://ampcode.com/docs) |
+| [Goose](tools/goose/) | Agentic AI Foundation (ex-Block) | YAML | ✅ Full (12 events; deny is `decision:"block"`) | ✅ | [goose-docs.ai](https://goose-docs.ai/) |
 | [OpenHands](tools/openhands/) | All Hands AI | JSON | ✅ Full (6 events) | ✅ | [docs.openhands.dev](https://docs.openhands.dev/) |
-| [Crush](tools/crush/) | Charmbracelet | JSON | ⚠️ Partial (`PreToolUse` only) | ✅ | [github.com/charmbracelet/crush](https://github.com/charmbracelet/crush) |
-| [Continue CLI](tools/continue-cli/) | Continue Dev (acquired by Cursor) | YAML/JSON | ✅ Full (17 events, undocumented officially) | ✅ | [docs.continue.dev](https://docs.continue.dev/cli/quickstart) |
-| [Auggie CLI](tools/auggie/) | Augment Code | JSON | ✅ Full (5 events) | ✅ | [docs.augmentcode.com](https://docs.augmentcode.com/cli/overview) |
-| [Qwen Code](tools/qwen-code/) | Alibaba (QwenLM) | JSON | ✅ Full (16 events) | ✅ | [qwenlm.github.io/qwen-code-docs](https://qwenlm.github.io/qwen-code-docs/en/users/overview) |
-| [Warp (Agent Mode)](tools/warp/) | Warp | JSON/Markdown | ❌ Not shipped (permissions/rules instead) | ✅ | [docs.warp.dev](https://docs.warp.dev/agent-platform/) |
+| [Crush](tools/crush/) | Charmbracelet | JSON | ✅ Full (13 events, v1.0) | ✅ | [github.com/charmbracelet/crush](https://github.com/charmbracelet/crush) |
+| [Continue CLI](tools/continue-cli/) ⛔ discontinued | Continue Dev (acquired by Cursor) | YAML/JSON | ❓ Hook code present, no call sites found | ✅ | [docs.continue.dev](https://docs.continue.dev/cli/quickstart) |
+| [Auggie CLI](tools/auggie/) | Augment Code | JSON | ✅ Full (7 events) | ✅ | [docs.augmentcode.com](https://docs.augmentcode.com/cli/overview) |
+| [Qwen Code](tools/qwen-code/) | Alibaba (QwenLM) | JSON | ✅ Full (23 events) | ✅ | [qwenlm.github.io/qwen-code-docs](https://qwenlm.github.io/qwen-code-docs/en/users/overview) |
+| [Warp (Agent Mode)](tools/warp/) | Warp | JSON/Markdown | ❌ Not shipped (permissions/rules instead) | ✅ | [docs.warp.dev](https://docs.warp.dev/) |
 | [Cline](tools/cline/) | Cline Bot Inc. | JSON + Markdown rules | ✅ Full (8 events, Unix-only) | ✅ | [docs.cline.bot](https://docs.cline.bot) |
-| [Kilo Code](tools/kilo-code/) | Kilo-Org | JSONC | ⚠️ Via Plugin API (no exit-code hook contract) | ✅ | [kilo.ai/docs](https://kilo.ai/docs) |
-| [Junie](tools/junie/) | JetBrains s.r.o. | JSON | ✅ Full (7 events, CLI-only, confirmed) | ✅ | [junie.jetbrains.com/docs](https://junie.jetbrains.com/docs/) |
+| [Kilo Code](tools/kilo-code/) | Kilo-Org | JSONC | ⚠️ Experimental plugin hooks only (no shell hooks) | ✅ | [kilo.ai/docs](https://kilo.ai/docs) |
+| [Junie](tools/junie/) | JetBrains s.r.o. | JSON | ✅ Full (9 events; fail-open unless `blockOnError`) | ✅ | [junie.jetbrains.com/docs](https://junie.jetbrains.com/docs/) |
 | [Grok Build](tools/grok-build/) | xAI | TOML | ✅ Full (14 events) | ✅ | [docs.x.ai/build](https://docs.x.ai/build/overview) |
-| [Muse Code](tools/muse-code/) | Meta (Meta Superintelligence Labs) | JSON | ✅ Full (12 events) | ✅ | [dev.meta.ai/docs/muse-code](https://dev.meta.ai/docs/muse-code) |
+| [Muse Code](tools/muse-code/) | Meta (Meta Superintelligence Labs) | JSON | ✅ Full (17 events) | ✅ | [dev.meta.ai/docs/muse-code](https://dev.meta.ai/docs/muse-code) |
 | [DeepSeek Harness](tools/deepseek-harness/) | DeepSeek | YAML (Cordis patches) | ⚠️ Via bridge plugin only (7 of ~30 Claude Code events) | ✅ | [deepseek.com/harness](https://deepseek.com/harness/en/) |
-| [jcode](tools/jcode/) | Solo Systems | TOML | ✅ Full (5 events, 1 blocking) | ✅ | [jcode.sh/docs](https://jcode.sh/docs) |
-| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (11 hooks via TypeScript plugins — agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
+| [jcode](tools/jcode/) | Solo Systems | TOML | ✅ Full (8 events) | ✅ | [jcode.sh/docs](https://jcode.sh/docs) |
+| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (16 hooks via `server.addHook`; agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
 | [QM](tools/qm/) | Y Combinator (yc-software) | JSONC + env (self-hosted) | ❌ Not shipped (security postures instead) | ✅ (admin-gated) | [qm.ycombinator.com](https://qm.ycombinator.com) |
-| [Codewhale](tools/codewhale/) | Hmbown (community) | TOML | ✅ Full (13 events, **TUI-only**) | ✅ | [github.com/Hmbown/Codewhale](https://github.com/Hmbown/Codewhale) |
-| [Reasonix](tools/reasonix/) | ESEngine (community) | TOML + JSON (hooks) | ✅ Full (10 events) | ✅ | [reasonix.io](http://reasonix.io/) |
-| [oh-my-pi](tools/oh-my-pi/) | can1357 (community) | YAML | ✅ Via TS/JS extension modules (blocking) | ✅ | [omp.sh](https://omp.sh) |
-| [MiMo Code](tools/mimo-code/) | Xiaomi | npm plugins | ❌ Not shipped (plugins instead) | ✅ (OAuth-capable) | [mimo.xiaomi.com/mimocode](https://mimo.xiaomi.com/mimocode) |
+| [Codewhale](tools/codewhale/) | Hmbown (community) | TOML | ✅ Full (16 events; `exec --hooks` for headless) | ✅ | [github.com/codewhale-hq/Codewhale](https://github.com/codewhale-hq/Codewhale) |
+| [Reasonix](tools/reasonix/) ⛔ discontinued 2026-11-12 | ESEngine (community) | TOML + JSON (hooks) | ✅ Full (14 events) | ✅ | [reasonix.io](http://reasonix.io/) |
+| [oh-my-pi](tools/oh-my-pi/) | can1357 (community) | YAML | ✅ Via TS/JS extension modules (26 events; a throwing `tool_call` handler blocks) | ✅ | [omp.sh](https://omp.sh) |
+| [MiMo Code](tools/mimo-code/) | Xiaomi | npm plugins | ❓ OpenCode-style plugin hooks in source, undocumented | ✅ (OAuth-capable) | [mimo.xiaomi.com/mimocode](https://mimo.xiaomi.com/mimocode) |
 | [Prime Agent](tools/prime-agent/) | Prime Intellect | ❓ (packages) | ❌ Not shipped (capability packages instead) | ✅ | [github.com/PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
-| [Tau](tools/tau/) | Hugging Face | TOML | ❌ Not shipped (extensions instead) | ❓ | [twotimespi.dev](http://twotimespi.dev/) |
-| [Azure SRE Agent](tools/azure-sre-agent/) | Microsoft | YAML (portal / REST v2) | ✅ Full (2 events) | ❓ | [learn.microsoft.com/azure/sre-agent](https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks) |
+| [Tau](tools/tau/) | Hugging Face | TOML | ✅ In-process Python hooks (`tool_call`, `block=True`) | ❓ | [twotimespi.dev](http://twotimespi.dev/) |
+| [Azure SRE Agent](tools/azure-sre-agent/) | Microsoft | YAML (portal / REST v2) | ⚠️ 2 events, no pre-tool hook (PostToolUse runs after the command) | ❓ | [learn.microsoft.com/azure/sre-agent](https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks) |
+| [Mistral Vibe](tools/mistral-vibe/) | Mistral AI | TOML | ✅ Full (9 events; flat `decision`, exit 2 not a deny, `strict` fail-closed) | ✅ | [docs.mistral.ai](https://docs.mistral.ai/vibe/code/cli/hooks) |
+| [CodeBuddy Code](tools/codebuddy-code/) | Tencent | JSON | ✅ Full (26 events, Beta) | ✅ | [codebuddy.ai/docs](https://www.codebuddy.ai/docs/cli/hooks) |
+| [Letta Code](tools/letta-code/) | Letta | JSON | ⚠️ Deprecated (→ Mods; 11 events, exit 2 only) | ✅ | [docs.letta.com](https://docs.letta.com/reference/deprecated/hooks) |
+| [Qoder CLI](tools/qoder-cli/) | Qoder (Alibaba) | JSON | ✅ Full (29 events) | ✅ | [docs.qoder.com](https://docs.qoder.com/en/cli/hooks) |
+| [ZCode](tools/zcode/) | Z.ai (Zhipu) | JSON | ✅ Full (7 events; fail-open unless `onError:"deny"`) | ✅ | [github.com/zai-org/ZCode](https://github.com/zai-org/ZCode/blob/main/apps/zcode-cli/docs/usage/09-hooks.md) |
+| [Freehand](tools/freehand/) | Microsoft | JSON | ⚠️ Partial (4 events, user-only; `pre_bash` fails closed) | ✅ | [github.com/microsoft/FreeHand](https://github.com/microsoft/FreeHand/blob/main/docs/config.md) |
+| [Zed Agent](tools/zed-agent/) | Zed Industries | JSON | ❌ Not shipped (`tool_permissions` regex rules instead) | ✅ | [zed.dev/docs](https://zed.dev/docs/ai/tool-permissions) |
+| [Open Interpreter](tools/open-interpreter/) | Open Interpreter | TOML/JSON | ✅ Full (Codex engine, 12 events) | ✅ | [openinterpreter.com/docs](https://www.openinterpreter.com/docs/terminal/config-reference) |
 
 **Legend:** ✅ Full = shipped, documented hook system with blocking · ⚠️ = partial or workaround · ❌ = not available · ❓ = unknown
 
-> **Notes:** Warp is primarily a GUI terminal app with an embedded agent (plus a separate `oz` CLI for headless/cloud use) — included here as a borderline entry, not a pure install-anywhere CLI like the others. Amazon Q Developer CLI is marked unmaintained by AWS as of this writing, with development moved to the closed-source Kiro CLI. Continue was acquired by Cursor/Anysphere in June 2026; its GitHub repo is now read-only. Goose was donated by Block to the Agentic AI Foundation (Linux Foundation) in 2026. Cline, Kilo Code, Junie, Grok Build, Muse Code, DeepSeek Harness, jcode, and QM were added 2026-08-15 as a **doc-only pass** (sourced from official docs/GitHub, not yet sandbox live-verified like the earlier entries) — several are brand-new (DeepSeek Harness shipped 2 days prior as a v0.1 preview) so expect more ❓s than the older pages; see `_shared/source-audit.md`. Paseo (added 2026-09-10, doc-only) is an **orchestrator**, not a coding agent — it launches and supervises other agent CLIs, and is listed here because it has its own config file, lifecycle hooks, MCP server, and skills. Codewhale, Reasonix, oh-my-pi, MiMo Code, Prime Agent, and Tau were added 2026-09-10 as a **live-verified pass** — all six were installed on the st3ve sandbox (Ubuntu 24.04) and driven through a real multi-step task against the OpenAI API; see each page's "Live Verification" section for what passed, what needed configuration, and what broke.
+> **Notes:** Warp is primarily a GUI terminal app with an embedded agent (plus the Warp Agent CLI for headless use; the older `oz` CLI is legacy) — included here as a borderline entry, not a pure install-anywhere CLI like the others. Amazon Q Developer CLI is superseded by Kiro CLI (security fixes only). Reasonix was archived on 2026-11-12. Cursor now carries the Grok Build brand. Continue was acquired by Cursor/Anysphere in June 2026; its GitHub repo is now read-only. Goose was donated by Block to the Agentic AI Foundation (Linux Foundation) in 2026. Cline, Kilo Code, Junie, Grok Build, Muse Code, DeepSeek Harness, jcode, and QM were added 2026-08-15 as a **doc-only pass** (sourced from official docs/GitHub, not yet sandbox live-verified like the earlier entries) — several are brand-new (DeepSeek Harness shipped 2 days prior as a v0.1 preview) so expect more ❓s than the older pages; see `_shared/source-audit.md`. Paseo (added 2026-09-10, doc-only) is an **orchestrator**, not a coding agent — it launches and supervises other agent CLIs, and is listed here because it has its own config file, lifecycle hooks, MCP server, and skills. Mistral Vibe, CodeBuddy Code, Letta Code, Qoder CLI, ZCode, Freehand, Zed Agent and Open Interpreter were added 2026-12-15 as a **doc-and-source pass** (official docs plus pinned source reads, not live-probed); Devin Desktop (ex-Windsurf) is folded into the Devin page. Codewhale, Reasonix, oh-my-pi, MiMo Code, Prime Agent, and Tau were added 2026-09-10 as a **live-verified pass** — all six were installed on the st3ve sandbox (Ubuntu 24.04) and driven through a real multi-step task against the OpenAI API; see each page's "Live Verification" section for what passed, what needed configuration, and what broke.
 >
 > **Azure SRE Agent** is a hosted Azure service (configured via the portal or REST API v2), not a local CLI — the "Config format" column reflects its YAML hook schema, and it has no local config file or terminal binary. Its hook surface is limited to `Stop` and `PostToolUse`.
 
@@ -104,7 +114,7 @@ These are tracked separately from the coding-agent matrices because they are dev
 | [Mastra](frameworks/README.md#mastra) | Mastra | TypeScript agent/app framework | https://mastra.ai/ |
 | [OpenAI Agents SDK](frameworks/README.md#openai-agents-sdk) | OpenAI | Agent runtime with handoffs, guardrails, MCP | https://openai.github.io/openai-agents-python/ |
 | [Pydantic AI](frameworks/README.md#pydantic-ai) | Pydantic | Python agent framework with typed outputs | https://pydantic.dev/docs/ai/overview/ |
-| [Claude Code Agent SDK](frameworks/README.md#claude-code-agent-sdk) | Anthropic | Official product name for the requested "Anthropic Agent SDK" | https://code.claude.com/docs/en/agent-sdk/overview |
+| [Claude Agent SDK](frameworks/README.md#claude-agent-sdk) | Anthropic | Official product name for the requested "Anthropic Agent SDK" | https://code.claude.com/docs/en/agent-sdk/overview |
 | [Google ADK](frameworks/README.md#adk) | Google | Agent Development Kit | https://adk.dev/ |
 | [Microsoft Agent Framework](frameworks/README.md#microsoft-agent-framework) | Microsoft | Direct successor to Semantic Kernel + AutoGen; Harness reached GA 2026-07-22, orchestration patterns reached 1.0 on 2026-07-08 | https://learn.microsoft.com/en-us/agent-framework/overview/agent-framework-overview |
 
@@ -170,11 +180,11 @@ How each tool's `PreToolUse`-equivalent blocks a tool call:
 | Factory Droid | Exit 2, or nested `hookSpecificOutput.permissionDecision:"deny"` stdout (flat is ignored) | LLM |
 | Kimi Code | Exit 2, or nested `hookSpecificOutput.permissionDecision:"deny"` stdout | LLM |
 | Cursor | Exit 2 (drops stdout JSON), or exit 0 + flat `{"permission":"deny"}`; `failClosed` option | LLM (via `agent_message`) |
-| Hermes | `{"action":"block","message":"..."}` stdout | LLM |
+| Hermes | Exit 2, or `{"action":"block","message":"..."}` stdout; fail-open unless `fail_closed` (plugin `pre_tool_call` fails closed) | LLM |
 | Devin CLI | Exit 2 or `{"decision":"block"}` stdout | LLM |
 | Kiro | Exit 2 | LLM |
 | Pi Agent | Exit 2 | LLM |
-| Azure SRE Agent | Exit 2 or `{"decision":"block"}` stdout (`PostToolUse`); reject with `reason` (`Stop`) | LLM (via `reason` / `additionalContext`) |
+| Azure SRE Agent | **No pre-tool block.** `PostToolUse` exit 2 or `{"decision":"block"}` only withholds the result after the command ran; reject with `reason` (`Stop`) | LLM (via `reason` / `additionalContext`) |
 | Google Antigravity | Exit **0** + `{"decision":"deny","reason":"…"}` stdout. Exit 2 / any non-zero exit is an execution failure and **fails open** | LLM (via `reason`) |
 | OpenCode | `throw new Error(reason)` inside `tool.execute.before` (V1) or `ctx.tool.hook("execute.before")` (V2) | LLM |
 

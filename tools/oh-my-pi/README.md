@@ -39,7 +39,8 @@ Node/Bun toolchain was needed on the host.
 | `~/.omp/agent/sessions/` | Global | Session transcripts |
 | `~/.omp/logs/` | Global | Per-process logs plus a `*-audit.json` audit sidecar |
 | `~/.omp/natives/<version>/` | Global | Versioned native core |
-| `.omp/hooks/pre/*.ts` | Project | Hook/extension factories (see Hooks) |
+| `.omp/hooks/pre/*.{ts,js}`, `.omp/hooks/post/*.{ts,js}` | Project | Hook/extension factories (see Hooks) |
+| `~/.omp/agent/hooks/pre/`, `~/.omp/agent/hooks/post/` | Global | User hook factories (`<agentDir>/hooks/...`) |
 
 Config format is YAML. `--config <file>` layers an extra `config.yml`-shaped
 overlay for a single run (repeatable), and `--profile <name>` gives a run an
@@ -65,6 +66,13 @@ alias for `--extension`, and JS/TS hook factories discovered through
 `hookCapability` (for example `.omp/hooks/pre/*.ts`) are loaded as extension
 modules so their `pi.on(...)` handlers bind to the runtime event bus. Tools are
 wrapped by `ExtensionToolWrapper` rather than the legacy `HookToolWrapper`.
+`docs/hooks.md` now calls itself the legacy hook subsystem and points new
+integrations at the Extensions docs.
+
+Discovery paths are `.omp/hooks/pre/` and `.omp/hooks/post/` in the project and
+`~/.omp/agent/hooks/pre/` and `~/.omp/agent/hooks/post/` for the user. A factory
+placed directly in `hooks/` (not in `pre/` or `post/`) is **not discovered**, so
+the guard silently never loads.
 
 Hooks are **in-process TypeScript modules, not shell commands** — this is the
 main structural difference from the Claude Code / Codex hook families, and it
@@ -93,7 +101,12 @@ export default function hook(pi: HookAPI): void {
 
 ✅ — a `tool_call` handler returning `{ block: true, reason }` stops the call and
 surfaces the reason. Blocking is expressed as a **returned object**, not an exit
-code.
+code. The full return type is `{ block?, reason?, input?, additionalContext? }`.
+
+**Failure behavior (official `docs/hooks.md`, 2026-12-15):** if a `tool_call`
+handler throws, the wrapper **fails closed**: it blocks the call and discards
+collected context. For other events, `HookRunner.emit(...)` catches the error,
+emits a `HookError` and continues (fails open). ❓ No hook timeout is documented.
 
 The factory can also `pi.sendMessage(...)` (persistent custom messages),
 `pi.appendEntry(...)` (non-LLM state), `pi.registerCommand(...)` (slash
@@ -110,8 +123,20 @@ commands), `pi.registerMessageRenderer(...)`, `pi.exec(...)`, and log through
 3. Plugin extension entry points
 4. Explicitly configured paths
 
-❓ The docs describe the loader and the factory contract but do not publish a
-closed list of event names; `tool_call` is the documented and verified one.
+### Events (26, per `docs/hooks.md`, 2026-12-15)
+
+- **Session (12):** `session_start`, `session_before_switch`, `session_switch`,
+  `session_clear`, `session_before_branch`, `session_branch`,
+  `session_before_compact`, `session.compacting`, `session_compact`,
+  `session_before_tree`, `session_tree`, `session_shutdown`
+- **Agent/context (12):** `context`, `before_agent_start`, `agent_start`,
+  `agent_end`, `turn_start`, `turn_end`, `auto_compaction_start`,
+  `auto_compaction_end`, `auto_retry_start`, `auto_retry_end`,
+  `ttsr_triggered`, `todo_reminder`
+- **Tool (2):** `tool_call` (can block), `tool_result`
+
+The shell tool name is `bash` (live-verified below), so match
+`event.toolName === "bash"`.
 
 ## Built-in Tools
 
@@ -228,7 +253,7 @@ omp -p --model openai/gpt-5.4-mini --mode json \
 
 | Topic | URL |
 |-------|-----|
-| Hooks | https://github.com/can1357/oh-my-pi/blob/HEAD/docs/hooks.md |
+| Hooks (re-checked 2026-12-15 [official]: 26 events, `tool_call` throw fails closed, `pre/`+`post/` discovery, legacy subsystem) | https://github.com/can1357/oh-my-pi/blob/HEAD/docs/hooks.md |
 | Extensions | https://github.com/can1357/oh-my-pi/blob/HEAD/docs/extensions.md |
 | MCP config | https://github.com/can1357/oh-my-pi/blob/HEAD/docs/mcp-config.md |
 | Skills | https://github.com/can1357/oh-my-pi/blob/HEAD/docs/skills.md |

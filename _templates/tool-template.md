@@ -32,13 +32,15 @@ The agent reads natural-language instructions from: (e.g., `AGENTS.md`, `.tool/r
 ## Hooks
 
 > If no hook system exists, explain the workaround (MCP, rules, etc.) here.
+>
+> Exit 2 and `{"decision":"block"}` are **not** a portable deny. Record this agent's own contract below, from its official docs, and mark anything you only read in third-party code. Every field here feeds the matrices in [`hook-engineering/`](../hook-engineering/).
 
 ### Supported Events
 
-| Event | When | Can Block? |
-|-------|------|-----------|
-| `PreToolUse` | Before every tool call | ✅ (exit 2) |
-| `PostToolUse` | After every tool call | ❌ |
+| Event | When | Can Block? | How |
+|-------|------|-----------|-----|
+| `PreToolUse` | Before every tool call | ✅ / ❌ / ❓ | exit code and/or stdout shape that blocks |
+| `PostToolUse` | After every tool call | ❌ | |
 
 ### Hook Input (stdin JSON)
 
@@ -51,22 +53,38 @@ The agent reads natural-language instructions from: (e.g., `AGENTS.md`, `.tool/r
 }
 ```
 
-### Hook Output (stdout JSON, optional)
+Name the field paths this agent really uses. They differ: `tool_name` vs `toolName` vs `toolCall.name`, and `tool_input` vs `toolArgs` vs `toolCall.args`.
+
+### Deny (exact shape)
+
+Paste the smallest output that blocks a call, and say which family it is: nested `hookSpecificOutput.permissionDecision`, flat `permissionDecision`, flat `decision`, or Cursor-style `permission`. Say whether other families are ignored (the tool then runs).
 
 ```json
-{
-  "decision": "block",
-  "reason": "Reason shown to LLM"
-}
+{ "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Reason shown to the model" } }
 ```
 
-### Exit Code Behavior
+### "No opinion" output
 
-| Code | Meaning |
-|------|---------|
-| `0` | Success, continue |
-| `2` | Block tool (PreToolUse only); stderr sent to LLM |
-| Other | Warning; execution continues |
+What to print to leave the decision to the agent's normal permissions: nothing, `{}`, or something else. Note whether an explicit `allow` skips the user's permission prompt.
+
+### Exit codes and failure modes
+
+| Case | What happens (blocks / runs / errors) |
+|------|---------------------------------------|
+| exit `0` | |
+| exit `2` | |
+| other non-zero exit | |
+| crash / missing binary | |
+| timeout (default + **unit**: s or ms) | |
+| invalid JSON on stdout | |
+| native fail-closed switch (e.g. `onFailure`, `failClosed`) | |
+
+### Trust and loading
+
+- Config paths (user, project, managed) and their precedence
+- Trust gate before project hooks run (hash, fingerprint, folder trust, none)
+- Other agents' hook files this agent also loads (e.g. `.claude/settings.json`), so the same hook fires twice
+- Shell tool name as it appears in `tool_name` and in matchers
 
 ### Example Config
 
@@ -82,6 +100,8 @@ The agent reads natural-language instructions from: (e.g., `AGENTS.md`, `.tool/r
   }
 }
 ```
+
+Use the matcher this agent's shell tool really matches; a matcher that never fires is a silent fail-open.
 
 ## Built-in Tools
 
@@ -127,5 +147,6 @@ Config location:
 | Topic | URL |
 |-------|-----|
 | Hooks | |
+| Live probe (version, date) | |
 | Config | |
 | GitHub repo | |

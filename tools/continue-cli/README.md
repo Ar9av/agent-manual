@@ -2,6 +2,8 @@
 
 > Continue Dev's standalone terminal coding agent — distinct from the Continue VS Code/JetBrains extension, though it shares config format and MCP conventions with them.
 
+> **Status: ⛔ Discontinued.** After the Cursor acquisition the repo README declares the project read-only (GitHub has not set the archived flag). The last CLI release is 1.5.47 (2026-06-18). Sources: [repo notice](https://github.com/continuedev/continue), [npm](https://www.npmjs.com/package/@continuedev/cli), checked 2026-12-15.
+
 **Vendor:** Continue Dev, Inc. (acquired by Cursor/Anysphere, June 18 2026 — see Notes) | **License:** Apache 2.0 | **Runtime:** Node.js 20+ (the shell installer bundles its own runtime)
 
 ## Links
@@ -59,7 +61,7 @@ Launch-time flags let you inject rules without editing config: `--rule ./rules/s
 
 ## Hooks
 
-`cn` ships a **hooks system explicitly modeled on / compatible with Claude Code's** (per the CLI's own `AGENTS.md` and multiple "add hooks docs" GitHub issues opened against `docs.continue.dev`). As of this writing there is **no dedicated hooks page on docs.continue.dev** — the feature (merged via PR #11029, ~March 2026) is documented only in the CLI source tree (`extensions/cli/src/hooks/types.ts`, `extensions/cli/AGENTS.md`) and tracked as a docs gap in GitHub issues #11536, #11678, #11758. The table below is sourced from those files, not from published end-user docs — verify against source before relying on it in production.
+`cn` ships a **hooks system explicitly modeled on / compatible with Claude Code's** (per the CLI's own `AGENTS.md` and multiple "add hooks docs" GitHub issues opened against `docs.continue.dev`). As of this writing (re-checked 2026-12-15: `docs.continue.dev/cli/hooks` returns 404, and the tool-permissions page doesn't mention hooks) there is **no dedicated hooks page on docs.continue.dev** — the feature (merged via PR #11029, ~March 2026) is documented only in the CLI source tree (`extensions/cli/src/hooks/types.ts`, `extensions/cli/AGENTS.md`) and tracked as a docs gap in GitHub issues #11536, #11678, #11758. The table below is sourced from those files, not from published end-user docs — verify against source before relying on it in production.
 
 > ⚠️ **Live-tested 2026-07-23 and root-caused further — hooks are wholesale non-functional in headless (`-p`) mode, across every event type and config location tried.** On Ubuntu 24.04 with `cn` v1.5.47, systematically isolated the variables:
 > - **Event type:** tested both `PreToolUse` (should fire before a `Bash` tool call) and `UserPromptSubmit` (should fire the instant a prompt is submitted, with no tool call involved at all) — **neither ever fired**.
@@ -73,7 +75,7 @@ Launch-time flags let you inject rules without editing config: `--rule ./rules/s
 
 | Event | When (best available description) | Can Block? |
 |-------|------|-----------|
-| `PreToolUse` | Before a tool executes | ✅ via `permissionDecision: deny` or exit 2 |
+| `PreToolUse` | Before a tool executes | ❓ The runner parses a deny (exit 2, top-level `decision: "block"`, or nested `hookSpecificOutput` with `hookEventName: "PreToolUse"` + `permissionDecision: "deny"`), but a 2026-12-15 GitHub code search found **no call site** for `firePreToolUse` or any other `fire*` function outside `fireHook.ts`, consistent with the live finding that no hook fires. Treat as not blocking |
 | `PostToolUse` | After a tool completes successfully | ❌ (post-execution; can inject `additionalContext`/feedback) |
 | `PostToolUseFailure` | After a tool call fails | ❌ |
 | `PermissionRequest` | When a permission decision is needed for a tool call | ✅ via structured `behavior: allow/deny` |
@@ -132,13 +134,24 @@ Event-specific additions include: `tool_name`, `tool_input`, `tool_use_id` (tool
 
 Event-specific output extensions: `PreToolUse` → `permissionDecision` (`allow`/`deny`/`ask`), `updatedInput`, `additionalContext`; `PermissionRequest` → structured decision object with `behavior` (`allow`/`deny`) plus optional params; `PostToolUse` → `updatedMCPToolOutput`. A `hookSpecificOutput` wrapper carries this fine-grained, per-event data.
 
+**Deny shape (source read, `hookRunner.ts`):** a `permissionDecision` is read **only** inside `hookSpecificOutput`, and only when that object carries `"hookEventName": "PreToolUse"` (the runner switches on it). A flat top-level `permissionDecision`, or a nested one without `hookEventName`, is ignored and the tool runs. Top-level `{"decision": "block"}` also blocks. Stdout that doesn't start with `{` or fails to parse is ignored. Recommended deny:
+
+```json
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}
+```
+
 ### Exit Code Behavior
 
 | Code | Meaning |
 |------|---------|
 | `0` | Proceed normally (stdout parsed as JSON if present) |
-| `2` | Block the action; stderr becomes feedback |
+| `2` | Block the action; stderr becomes feedback (blocks even with empty stderr) |
 | Other | Non-blocking error; execution continues |
+| Timeout / killed by signal | ❓ Undocumented. Source: the child is killed and its null exit code is read as `0`, so the tool **runs** (fail open). Default `timeout` is in **seconds**: 600 for `command`, 30 for `http` |
+| Spawn error, HTTP connection failure | Source: non-blocking, tool runs |
+| Hook service not ready | Source: every `fire*` call returns a no-op "not blocked" result (consistent with the headless finding above) |
+
+There is no documented fail-closed switch.
 
 ### Config Merging
 
@@ -234,12 +247,15 @@ Reusable custom agents/prompts can be attached at launch with `--agent my-org/pr
 |-------|-----|---------|-------|
 | CLI quickstart (install, auth) | https://docs.continue.dev/cli/quickstart | 2026-07-23 | [official] |
 | CLI configuration (config.yaml, --rule, --agent, secrets) | https://docs.continue.dev/cli/configuration | 2026-07-23 | [official] |
-| CLI tool permissions (built-in tools, --allow/--ask/--exclude, --auto/--readonly) | https://docs.continue.dev/cli/tool-permissions | 2026-07-23 | [official] |
+| CLI tool permissions (built-in tools incl. shell tool `Bash`, --allow/--ask/--exclude, --auto/--readonly) | https://docs.continue.dev/cli/tool-permissions | 2026-12-15 | [official] |
 | MCP deep dive (.continue/mcpServers/, transports, examples) | https://docs.continue.dev/customize/deep-dives/mcp | 2026-07-23 | [official] |
 | npm package @continuedev/cli (install command, package identity) | https://www.npmjs.com/package/@continuedev/cli | 2026-07-23 | [official] |
 | GitHub repo README (license, read-only/archival notice, final 2.0.0 release) | https://github.com/continuedev/continue/blob/main/README.md | 2026-07-23 | [github] |
 | Hooks event types & schema (source) | https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/types.ts | 2026-07-23 | [github] |
 | Hooks config, exit codes, handler types (source) | https://github.com/continuedev/continue/blob/main/extensions/cli/AGENTS.md | 2026-07-23 | [github] |
+| Hook runner: exit-2 / `decision:"block"` / nested deny parsing, 600 s / 30 s default timeouts, timeout read as exit 0 (source) | https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/hookRunner.ts | 2026-12-15 | [github] |
+| Hook firing no-op when service not ready; `fire*` functions defined here, no callers found by GitHub code search (source) | https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/fireHook.ts | 2026-12-15 | [github] |
+| Docs hooks page check (404; no published hooks docs) | https://docs.continue.dev/cli/hooks | 2026-12-15 | [official] |
 | Docs gap tracking issue: hooks documentation | https://github.com/continuedev/continue/issues/11536 | 2026-07-23 | [github] |
 | Docs gap tracking issue: hooks documentation (dup) | https://github.com/continuedev/continue/issues/11678 | 2026-07-23 | [github] |
 | Docs gap tracking issue: hooks, ai-sdk, cn checks, MCP Apps, skills | https://github.com/continuedev/continue/issues/11758 | 2026-07-23 | [github] |

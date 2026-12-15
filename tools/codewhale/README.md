@@ -1,6 +1,6 @@
 # Codewhale
 
-> Provider-neutral Rust terminal coding agent with a TUI-scoped shell hook system, fleets, workflows, and a cloud dispatch path.
+> Provider-neutral Rust terminal coding agent with a shell hook system (full in the TUI; partial in `exec --hooks` and Runtime API threads), fleets, workflows, and a cloud dispatch path.
 
 **Vendor:** Hmbown (community, independently maintained) | **License:** MIT | **Runtime:** Rust (single checksummed binary)
 
@@ -51,19 +51,21 @@ Hooks run a shell command when Codewhale reaches a lifecycle point. They receive
 context through environment variables, some receive a JSON payload on stdin, and
 three of them can steer what Codewhale does next.
 
-> ⚠️ **Hooks are a TUI-runtime feature only.** This is the single most important
+> ⚠️ **Hook coverage depends on the surface.** This is the single most important
 > fact about Codewhale hooks for anyone building an interception layer.
 
 | Surface | Fires hooks |
 |---------|-------------|
 | `codewhale` / `codew` interactive TUI | ✅ yes |
-| `codewhale exec` (headless one-shot) | ❌ no |
+| `codewhale exec` (headless one-shot) | ❌ by default; **opt-in with `--hooks`**, which fires only `tool_call_before` (root agent) and `shell_env` |
+| Runtime API threads (desktop app, web) | ✅ `tool_call_before` (root agent), `shell_env`, `tool_call_after`, `on_error` |
 | the CLI dispatcher and its subcommands | ❌ no |
 | app-server / ACP | ❌ no |
 | the `workflow` tool and sub-agent *internals* | ❌ no — but the TUI fires `subagent_spawn` / `subagent_complete` around them |
+| Fleet worker subprocesses | ❌ never |
 | public API | there is none |
 
-A CI or headless automation path therefore gets **no hook coverage at all**.
+A CI or headless path gets **no hook coverage unless `exec` is run with `--hooks`**. Operator `tool_call_before` hooks **never see sub-agent tool calls**; the docs say to use `permissions.toml` `deny` rules, which apply in every mode and reach sub-agents.
 
 > The `crates/hooks` event-sink crate in the repository is an unrelated internal
 > mechanism sharing no configuration, event names, or contract with these hooks.
@@ -76,19 +78,35 @@ A CI or headless automation path therefore gets **no hook coverage at all**.
 | `session_end` | once, on graceful shutdown | observer |
 | `turn_end` | after a turn completes and post-turn state is updated | observer |
 | `message_submit` | before a submitted message reaches history or the model | ✅ **can replace or block the text** |
-| `tool_call_before` | before each tool call executes | ✅ **allow / deny / ask, rewrite input, add context** |
+| `tool_call_before` | before each **root-agent** tool call executes (not sub-agent calls) | ✅ **allow / deny / ask, rewrite input, add context** |
 | `tool_call_after` | after each tool result settles | observer |
-| `mode_change` | on every applied Plan/Work/Operate transition (`Act` is a compatibility alias for Work) | observer |
+| `mode_change` | on every applied Plan/Work transition (`Act` is a compatibility alias for Work) | observer |
 | `on_error` | on transport, capacity, and auth errors, and on tool failures | observer |
 | `subagent_spawn` | when a sub-agent starts | observer |
 | `subagent_complete` | when a sub-agent completes, fails, or is cancelled | observer |
 | `shell_env` | immediately before each `exec_shell` invocation | ✅ **contributes environment variables** |
 | `session_idle` | when the session settles back to idle — no prompt, approval, or continuation outstanding | observer |
 | `session_error` | when a turn ends in a terminal failure; transient tool failures the agent absorbs never fire it | observer |
+| `waiting_for_user` | the agent starts waiting on you (approval prompt, `request_user_input`, parked goal continuation) | observer |
+| `session_busy` | an idle or waiting session begins or resumes work | observer |
+| `pre_compact` | before context compaction | observer |
 
-❓ **Documentation discrepancy:** the configuration section describes `event` as
-"one of the 11 names below" while the event table lists **13**. Treat 13 as the
-implemented set and the "11" as stale prose.
+The docs now say **16 events** consistently (config prose and table), resolving the earlier "11 vs 13" discrepancy. The steering allowlist is exactly three: `message_submit`, `tool_call_before`, `shell_env`; observer hooks' stdout is discarded and a non-zero exit is only logged.
+
+### `tool_call_before` contract
+
+Context arrives in env vars (`DEEPSEEK_TOOL_NAME`, `DEEPSEEK_TOOL_ARGS`, …). Answer on stdout with exit `0`:
+
+```json
+{"decision": "deny", "reason": "…", "updatedInput": {}, "additionalContext": "…"}
+```
+
+- `decision`: `allow`, `deny`, or `ask`. `deny` returns a permission-denied result with `reason` to the model. `ask` forces the approval prompt in Ask and Auto-Review; Full Access never prompts, and headless `exec --hooks` resolves `ask` as deny.
+- Exit `2` is a legacy hard deny and wins regardless of stdout.
+- **Empty stdout, non-JSON stdout, or JSON without `decision` all mean allow.**
+- **Timeout, spawn failure, or another non-zero exit without a JSON decision:** allow by default (`continue_on_error = true`, **fail open**). Set `continue_on_error = false` on the gate hook and the call is **denied** (fail closed). Strictness is read from the hook that ran, not the event.
+- Precedence across hooks: strict no-verdict > deny > ask > allow.
+- Shell tool name: `exec_shell`; a `tool_name` condition naming `bash`, `Bash`, or `exec_shell` matches all three.
 
 ### Example Config
 
@@ -115,7 +133,7 @@ condition = { type = "tool_name", name = "exec_shell" }  # optional
   `[hooks].default_timeout_secs` is set it *replaces* every hook's own
   `timeout_secs`. Leave it unset for per-hook timeouts to apply. `/hooks list`
   shows the timeout the runtime will actually use.
-- **A timed-out hook never blocks the turn.**
+- **A timed-out hook never blocks the turn** — except a foreground `tool_call_before` gate with `continue_on_error = false`, whose timeout denies that tool call. `default_timeout_secs = 0` (and per-hook `timeout_secs = 0`) is rejected at load.
 - **`background = true` neuters gating.** A background hook is enqueued without
   blocking into a fixed 32-entry supervisor queue, carries no exit code, and
   "can never allow, deny, ask, or rewrite anything" — a `deny` gate written as a
@@ -124,6 +142,7 @@ condition = { type = "tool_name", name = "exec_shell" }  # optional
 - **`exit_code` conditions need a real exit code.** They match only on
   `tool_call_after`, or `on_error` for tool failures. A tool that reports no exit
   code never matches.
+- **Project hooks** live in `<workspace>/.codewhale/hooks.toml` (only `[[hooks]]` entries merge). They load only after workspace trust **and** `/hooks approve <digest>` of the exact file; any change needs re-approval. Approved project hooks run after global ones.
 - `/hooks` lists what is configured, the global switch state, and entries
   rejected at load. `/hooks events` lists the event names. `/hooks revoke`
   blocks future and queued launches but does not stop already-running commands.
@@ -140,9 +159,10 @@ Observed live in `exec --auto --output-format stream-json` on st3ve:
 | `tool_search` | Search the available tool catalog (observed being called before an MCP tool) | ✅ |
 | `exec_shell` | Shell invocation targeted by the `shell_env` hook and `tool_name` conditions | doc |
 
-❓ The hooks doc references `exec_shell` while the live stream-json run reported
-`bash`; a normalizer should accept both spellings until the tool table is
-published.
+The hooks doc references `exec_shell` while the live stream-json run reported
+`bash`. As of 2026-12-15 the hooks doc says a `tool_name` condition naming
+`bash`, `Bash`, or `exec_shell` matches all three; a hook that reads
+`DEEPSEEK_TOOL_NAME` itself should still accept every spelling.
 
 ## MCP Support
 
@@ -195,9 +215,11 @@ itself as a local stdio MCP server.
 - **MCP tool naming**: `mcp_<server>_<tool>`, hyphens preserved — e.g.
   **`mcp_weather-svc_get_forecast`**. Single underscore prefix, unlike omp's
   double.
-- **Headless behaviour**: clean, no hang. But note hooks fire **only in the
-  TUI**, so the headless path has no gating layer at all — no trust gate, no
-  disablement, and no hooks.
+- **Headless behaviour**: clean, no hang. In this run hooks fired **only in the
+  TUI**, so the headless path had no gating layer at all — no trust gate, no
+  disablement, and no hooks. The 2026-12-15 hooks doc adds an opt-in:
+  `codewhale exec --hooks` fires `tool_call_before` (root agent) and `shell_env`
+  (not live-verified here).
 
 ## Skills / Commands
 
@@ -264,10 +286,10 @@ codewhale --model gpt-4.1-mini exec --auto "<task>"
 
 ## Sources (Official)
 
-| Topic | URL |
-|-------|-----|
-| Hooks | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/HOOKS.md |
-| MCP | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/MCP.md |
-| Configuration | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/CONFIGURATION.md |
-| Providers | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/PROVIDERS.md |
-| GitHub repo | https://github.com/Hmbown/Codewhale |
+| Topic | URL | Fetched | Label |
+|-------|-----|---------|-------|
+| Hooks (16 events, scope incl. `exec --hooks`, `tool_call_before` contract, `continue_on_error`, timeouts, root-agent-only gating) | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/HOOKS.md | 2026-12-15 | [official] |
+| MCP | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/MCP.md | — | [official] |
+| Configuration | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/CONFIGURATION.md | — | [official] |
+| Providers | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/PROVIDERS.md | — | [official] |
+| GitHub repo | https://github.com/Hmbown/Codewhale | — | [official] |

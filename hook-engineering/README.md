@@ -4,7 +4,9 @@ How to write **one hook that behaves correctly in every agent**. This page is th
 
 The per-tool pages (`tools/<agent>/README.md`) describe each agent's hook surface. This page is about engineering against all of them at once.
 
-**As of 2026-12-15.** Built from three kinds of evidence, weighed in this order:
+Building on an agent **framework** (Claude Agent SDK, OpenAI Agents SDK, ADK, CrewAI and others) instead? Guards there are in-process callbacks; see [Blocking a tool call](../frameworks/README.md#blocking-a-tool-call-in-process-hooks).
+
+**As of 2026-12-15.** Built from four kinds of evidence, weighed in this order:
 
 1. **Official vendor docs**, re-fetched 2026-12-15.
 2. **Live runs** against real agent binaries: the everyhook conformance recordings, the agenthooks e2e suite, and our own 2026-12-08 probes.
@@ -96,9 +98,19 @@ This table answers the question that matters most for a security hook: **what do
 | Antigravity | `{"decision":"deny","reason":"…"}`, and **must exit 0** | **ignored** (docs: an execution failure, fails open) | runs (docs) | runs (docs) | runs (docs) | only org-required hooks fail closed | yes: `ask`, `force_ask`, `deny_unless_prior_grant` |
 | OpenCode | `throw new Error("reason")` inside the hook | n/a (in-process) | n/a | none | n/a | n/a | V2 `permission.hook("evaluate")` |
 | Devin CLI | `{"decision":"block","reason":"…"}`; nested shape parsed but undocumented | blocks | runs | runs | runs | none found | ❓ |
+| Goose | `{"decision":"block","reason":"…"}` (`deny` is **not** accepted) | blocks | runs | runs (30 s) | runs | `on_failure: "block"` | ❓ |
+| Qwen Code | nested, as Claude | blocks | runs | runs | runs | `onFailure: "block"` | yes |
+| Crush | `{"decision":"deny"}`; v1.0 source also reads the nested shape and maps `block` | blocks | runs | runs (30 s) | runs | `on_error: "deny"` | ❓ |
+| Mistral Vibe | `{"decision":"deny","reason":"…"}`, and **must exit 0** | **ignored** (a hook failure; the call runs) | runs | runs (60 s) | runs | `strict = true` | ❓ |
+| ZCode | nested, as Claude (**flat `permissionDecision` is dropped**); legacy `decision:"block"` works | blocks, even with empty stderr | runs | runs | runs | `onError: "deny"` | ❓ |
+| CodeBuddy Code | nested, as Claude | blocks (reason read from stdout before stderr) | runs | ❓ | ❓ | ❓ | yes |
+| Qoder CLI | nested, as Claude | blocks | runs | ❓ | ❓ | ❓ (http hooks fail open) | ❓ |
+| Open Interpreter | nested, as Codex (same engine) | blocks only with stderr | runs | runs | runs | none in 0.0.71; unreleased `main` adds `onFailure: "block"` | as Codex |
+| Letta Code (hooks deprecated) | **no JSON deny**: exit 2 + stderr only | blocks | ❓ | ❓ (timeout in ms) | n/a | ❓ | ❓ |
+| Freehand | **no JSON**: any non-zero `pre_bash` exit blocks | blocks | **blocks** | **blocks** (15 s) | n/a | already fail-closed | no |
 | Windsurf (legacy) | **no JSON**: exit 2 + plain-text stderr is the only channel | blocks | ❓ | ❓ | ❓ | ❓ | no |
 
-**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini, Factory, Kimi, Devin and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity it means *let it through*. A hook that only ever does `exit 2` therefore fails open on Antigravity.
+**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini, Factory, Kimi, Devin and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity and Mistral Vibe it means *let it through*. A hook that only ever does `exit 2` therefore fails open on both. Goose wants `decision:"block"` and ignores `deny`, while Crush and Mistral Vibe want `deny`, so a flat JSON deny also isn't portable.
 
 ---
 
@@ -143,7 +155,8 @@ Most hooks observe far more calls than they block. The "I have nothing to say" o
 
 | Pattern | Agents |
 |---|---|
-| `mcp__<server>__<tool>` | Claude, Codex, Kimi, Copilot, Factory, Devin |
+| `mcp__<server>__<tool>` | Claude, Codex, Kimi, Copilot, Devin |
+| `<server>___<tool>` (three underscores); regex matchers test this form, so `mcp__.*` matches nothing. Only an exact-name matcher also accepts `mcp__<server>__<tool>` | Factory Droid (official docs, 2026-12-15; the exact payload `tool_name` is not shown there) |
 | `mcp_<server>_<tool>` (single underscore, so ambiguous when names contain `_`) | Gemini |
 | `MCP:<tool>` | Cursor |
 | `call_mcp_tool`, with the server and tool inside `args` | Antigravity |
@@ -171,6 +184,8 @@ Several agents load **other agents' hook files**, and some fire two events for o
 - **Copilot plugins:** the CLI parses both `<root>/hooks.json` and `<root>/hooks/hooks.json`, so shipping both registers twice (agenthooks).
 - **Windsurf:** `post_cascade_response` and `post_cascade_response_with_transcript` both fire at stop. Register one.
 - **Kimi** does the opposite: it dedups identical hook commands per event, so two hooks that need to run separately must have different argv.
+
+- **Open Interpreter:** unreleased `main` moves its project folder to `.codex/`, so on a machine with Codex hooks the same hook would fire in both agents (source, 2026-12-15).
 
 ---
 
@@ -201,6 +216,8 @@ On Stop events, "block" means **keep working**: Claude/Codex `{"decision":"block
 - **Never fail closed on Stop.** A crashing Stop hook that fails closed keeps the agent running forever (claw-hooks, everyhook).
 - **Check the loop guard:** `stop_hook_active` (Claude, Codex, Factory) or `loop_count` (Cursor). Antigravity and Copilot CLI have **no guard**; Antigravity's `executionNum` only counts attempts. Keep your own counter, as agenthooks does (cap 5).
 - **Claude Code cowork skips async Stop hooks**, so render Stop hooks synchronously (agenthooks).
+
+- **CodeBuddy Code** inverts Claude Code here: a Stop hook returning `continue: false` keeps the agent **working** (official docs, 2026-12-15).
 
 ---
 
@@ -252,6 +269,7 @@ Docs drift weekly, so a fact is only verified once it has been run. The pattern 
 | Copilot in VS Code shell tool name | `run_in_terminal` (agenthooks, from the extension's wire table plus a live capture) | `runTerminalCommand` (ast-cx-hooks, from docs) | Match both. agenthooks found a deny on `copilot_*` names that never fired. |
 | Windsurf `hooks.json` shape | `{"hooks":{"pre_run_command":[{"command":…,"show_output":…}]}}` (claw-hooks) | flat `{"pre_run_command":{"command":…}}` (ast-cx-hooks) | ❓ No official page remains. |
 | Codex shell tool name in payloads | `Bash` for shell and `exec_command` (official, 2026-12-15; everyhook live on 0.163.0; claw-hooks) | `shell` (agenthooks fixtures, Codex 0.142–0.145, provenance unstated) | Match `Bash\|shell`; a `^shell$` matcher never fires on current Codex. |
+| Kiro PreToolUse exit codes | Any non-zero exit blocks (kiro.dev `/docs/hooks/actions/`) | Only exit 2 blocks (kiro.dev exit-codes page, 2.x and IDE 1.0 pages) | Exit 2 to block, and keep other failures at exit 0, so both readings agree. |
 | Cursor loop limit | `loop_count` limit 5 (agenthooks, ast-cx-hooks comments) | ast-cx-hooks code trips at 3 | Keep your own cap. |
 
 ---

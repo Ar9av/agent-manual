@@ -2,6 +2,8 @@
 
 > AWS's agentic terminal coding assistant (`q chat`) — open source, but no longer actively maintained; superseded by the closed-source **Kiro CLI**.
 
+> **Status: ⛔ Superseded by [Kiro CLI](../kiro/)** from v1.20.0 (2025-11-17). It gets critical security fixes only; the Q Developer IDE plugins and paid subscriptions reach end of support on 2027-04-30. Sources: [repo README](https://github.com/aws/amazon-q-developer-cli), [Kiro migration guide](https://kiro.dev/docs/cli/migrating-from-q/), [AWS end-of-support post](https://aws.amazon.com/blogs/devops/amazon-q-developer-end-of-support-announcement/), checked 2026-12-15.
+
 **Vendor:** Amazon Web Services (AWS) | **License:** Dual MIT / Apache-2.0 (open source) | **Runtime:** Rust (native binary, `q` / `chat_cli`)
 
 > ⚠️ **Maintenance status:** The `aws/amazon-q-developer-cli` GitHub repo carries a banner stating: *"This open source project is no longer being actively maintained and will only receive critical security fixes. Amazon Q Developer CLI is now available as [Kiro CLI](https://kiro.dev/cli/), a closed-source product."* Everything below describes the last-documented open-source behavior of the `q` CLI. See the separate `kiro` entry in this catalog for its successor. ❓ It is not documented whether Kiro CLI's agent/hook format is identical to what's described here.
@@ -134,7 +136,7 @@ MCP tool names are fully namespaced, e.g. `"tool_name": "@postgres/query"`.
 
 ### Hook Output
 
-Hooks do not emit a structured JSON decision object on stdout (unlike Claude Code / Devin's `{"decision": "block", ...}` pattern) — the contract is purely **exit code + stdout/stderr text**:
+Hooks do not emit a structured JSON decision object on stdout (unlike Claude Code's nested `hookSpecificOutput.permissionDecision` or Devin's `{"decision": "block", ...}`) — the contract is purely **exit code + stdout/stderr text**. A JSON deny printed to stdout is ignored and the tool runs; only exit `2` blocks:
 
 - On success (exit `0`), `agentSpawn` and `userPromptSubmit` hooks have their **stdout appended directly to agent/conversation context**; `preToolUse`/`postToolUse`/`stop` stdout is captured but not surfaced to the user.
 - On block (`preToolUse` only, exit `2`), **stderr is returned to the LLM** as the block reason.
@@ -147,10 +149,11 @@ Hooks do not emit a structured JSON decision object on stdout (unlike Claude Cod
 | `0` | Success — stdout added to context (`agentSpawn`/`userPromptSubmit`) or captured silently (other events); tool allowed to run (`preToolUse`) |
 | `2` | **`preToolUse` only** — blocks the tool call; stderr sent to the LLM |
 | Other | Hook considered failed; stderr shown to user as a warning; execution continues (tool still runs for `preToolUse`) |
+| Timeout / killed by signal | ❓ Not stated in the docs. Source read (`crates/chat-cli/src/cli/chat/cli/hooks.rs`): a timeout is reported as an error and dropped, and a signal exit is read as `-1`, and only results with exit code `2` block (`chat/mod.rs`), so the tool **still runs** (fails open) |
 
 ### Timeout & Caching
 
-- Default timeout: 30 seconds (30,000 ms); override per-hook with `timeout_ms`.
+- Default timeout: 30 seconds (30,000 ms); override per-hook with `timeout_ms` (**milliseconds**).
 - `cache_ttl_seconds`: `0` (default) = no caching; `> 0` caches successful hook output for that many seconds. `agentSpawn` hooks are **never** cached.
 
 ### Example Config (embedded in an agent JSON file)
@@ -287,8 +290,9 @@ Complete example agent config:
 | GitHub repo README (install, license, maintenance status) | https://github.com/aws/amazon-q-developer-cli | 2026-07-23 | [official] |
 | Agent Format (mdBook) | https://aws.github.io/amazon-q-developer-cli/agent-format.html | 2026-07-23 | [official] |
 | Agent Format source | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/agent-format.md | 2026-07-23 | [official] |
-| Hooks reference | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/hooks.md | 2026-07-23 | [official] |
-| Built-in Tools (mdBook) | https://aws.github.io/amazon-q-developer-cli/built-in-tools.html | 2026-07-23 | [official] |
+| Hooks reference (events, exit codes, `timeout_ms`, matchers; re-checked) | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/hooks.md | 2026-12-15 | [official] |
+| Hook runner source (timeout and signal-exit handling) | https://github.com/aws/amazon-q-developer-cli/blob/main/crates/chat-cli/src/cli/chat/cli/hooks.rs | 2026-12-15 | [github] |
+| Built-in Tools (shell tool is `execute_bash`; re-checked) | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/built-in-tools.md | 2026-12-15 | [official] |
 | Agent File Locations | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/agent-file-locations.md | 2026-07-23 | [official] |
 | Default Agent Behavior | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/default-agent-behavior.md | 2026-07-23 | [official] |
 | Legacy Profile → Agent Migration | https://raw.githubusercontent.com/aws/amazon-q-developer-cli/main/docs/legacy-profile-to-agent-migration.md | 2026-07-23 | [official] |

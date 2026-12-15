@@ -14,6 +14,8 @@
 - IDE settings overview: https://docs.trae.ai/ide/ide-settings-overview
 - Models: https://docs.trae.ai/ide/models
 - MCP protocol: https://docs.trae.ai/ide/model-context-protocol
+- Hooks: https://docs.trae.ai/ide/automate-actions-with-hooks
+- Hook configuration reference: https://docs.trae.ai/ide/hook-configuration-reference
 - Changelog: https://docs.trae.ai/ide/changelog
 - GitHub (Trae IDE, official): https://github.com/Trae-AI/Trae
 - GitHub (trae-agent, separate CLI tool): https://github.com/bytedance/trae-agent
@@ -34,6 +36,7 @@ Download from https://www.trae.ai — available for Mac, Windows, and Linux (.de
 | `.trae/skills/{skill_name}/SKILL.md` | Project | IDE-managed skill definitions (see Skills section) |
 | `.agents/skills/` | Project | Open agent skills standard — alternative skill location |
 | `.trae/commands/` | Project | Custom slash commands (v3.5.54+, up to 3 nesting levels) |
+| `.trae/hooks.json` / `~/.trae/hooks.json` | Project / Global | Hooks (see Hooks section) |
 | IDE Settings UI | Global | All other settings |
 
 > Note: `.trae/rules/` is auto-created by the IDE if it does not exist. The IDE also auto-generates `.trae/rules/git-commit-message.md` for commit message rules.
@@ -114,9 +117,52 @@ Custom slash commands can be defined in `.trae/commands/`. Up to 3 levels of nes
 
 ## Hooks
 
-> **Update (2026-07-23):** Trae now ships a native **Hooks** feature — "Hooks" appears as its own top-level entry (alongside Skills, Rules, Memories, Commands) in the official docs sidebar under "AI coding essentials." The dedicated docs page could not be reached directly during this audit (JS-rendered SPA, slug not discoverable), so exact event names/config format are ❓ unverified — do not assume the MCP-only workaround below is still the only option. Treat the rest of this section as historical/fallback guidance until the native Hooks docs are confirmed.
+Trae ships native command hooks (verified against the official docs 2026-12-15: [Automate actions with hooks](https://docs.trae.ai/ide/automate-actions-with-hooks), [Hook configuration reference](https://docs.trae.ai/ide/hook-configuration-reference)). Manage them in **Settings > Hooks**; creating or importing hooks shows a security warning you must accept (**Enable**), and each config has an on/off switch.
 
-### MCP-Based Hook Patterns (fallback / pre-Hooks-feature approach)
+| Scope | File |
+|-------|------|
+| Global | `~/.trae/hooks.json` (Windows `%userprofile%/.trae/hooks.json`) |
+| Project | `.trae/hooks.json` (first project of a multi-root workspace by default) |
+| Claude Code import (opt-in switch "Import Hook configuration in CLAUDE") | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` |
+
+All enabled files are combined. ❓ The docs do not say whether a cloned repo's existing `.trae/hooks.json` runs without passing through the Settings "Enable" warning (i.e. whether there is a trust gate for project hooks). Commands run in Bash (macOS/Linux) or PowerShell (Windows), inside the sandbox or locally depending on the Hooks **Execution Mode** setting.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "RunCommand",
+        "hooks": [
+          { "type": "command", "command": "python3 ./validate_command.py", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`timeout` is in **seconds**, default 30. `matcher` is a regex, valid only on `PreToolUse`, `PostToolUse` and `Notification`. `loop_limit` (Stop only, default 5) caps how often a group may block a stop.
+
+### Supported Events (6)
+
+| Event | Can Block? | How |
+|-------|-----------|-----|
+| `SessionStart` | ❌ | stdout (text or JSON) becomes context; write env vars to `$TRAE_ENV_FILE` |
+| `UserPromptSubmit` | ✅ | `{"decision":"block","reason":"…"}` on exit 0, or exit 2 (stderr shown to the user) |
+| `PreToolUse` | ✅ | `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}` on exit 0, or exit 2 (stderr goes to the model). `ask` shows a confirm dialog; across hooks deny > ask > allow; `allow` does not skip a tool's manual-confirm mode; `updatedInput` replaces the input |
+| `PostToolUse` | ❌ | `decision:"block"` only tells the model; the tool already ran |
+| `Stop` | ✅ | `decision:"block"` (reason becomes the next query) or exit 2; skipped once `loop_count ≥ loop_limit` |
+| `Notification` | ❌ | async; stdout and exit code ignored |
+
+A top-level `continue: false` stops the agent and overrides any event decision.
+
+**Exit codes:** `0` = parse stdout; `2` = blocking error (per-event, above); **any other code is a non-blocking error and is ignored, so a crashing hook fails open.** ❓ The docs do not say what happens on timeout or invalid JSON.
+
+**Tool names** (`tool_name` in the payload and what `matcher` sees): `Read`, `Write`, `Edit`, `Glob`, `Grep`, `LS`, **`RunCommand`** (shell; command at `tool_input.command`), `WebSearch`, `WebFetch`, `AskUserQuestion`, `Skill`, `mcp__<server>__<tool>`. ❓ The docs do not say whether an imported Claude Code hook with a `Bash` matcher matches `RunCommand`; match `RunCommand` explicitly.
+
+### MCP-Based Hook Patterns (historical, pre-Hooks-feature approach)
 
 Use MCP server tools to implement hook-like behavior:
 
@@ -204,7 +250,7 @@ See [trae-cn/](../trae-cn/README.md) — the Chinese-market version of Trae with
 - Skills (v3.5.41+) load on demand only — unlike Rules which are always-on — saving tokens on large contexts.
 - SOLO mode is the autonomous multi-agent mode for end-to-end task execution without step-by-step confirmation.
 - Custom slash commands live in `.trae/commands/` (v3.5.54+, up to 3 nesting levels).
-- As of 2026-07-23, docs.trae.ai lists a native "Hooks" feature in its sidebar (previously Trae had no native hook API and relied on MCP as the primary extensibility path — see the Hooks section above for details/caveats).
+- Native hooks (`.trae/hooks.json`, 6 events, shell tool `RunCommand`) are documented as of 2026-12-15; previously Trae relied on MCP as the extensibility path. See the Hooks section.
 - `bytedance/trae-agent` on GitHub is a separate CLI tool, not the Trae IDE. The official Trae IDE repo is `Trae-AI/Trae`.
 
 ## Sources
@@ -226,3 +272,5 @@ See [trae-cn/](../trae-cn/README.md) — the Chinese-market version of Trae with
 | trae-agent GitHub (separate CLI) | https://github.com/bytedance/trae-agent | 2026-07-23 | [github] — active, MIT license, confirmed separate from Trae IDE; open feature request (#397) shows trae-agent itself still lacks native lifecycle hooks |
 | v1.3.0 MCP + rules announcement | https://traeide.com/news/6 | 2026-06-13 | [third-party] |
 | Hooks (new feature, unverified) | https://docs.trae.ai | 2026-07-23 | [official] ❓ — confirmed present in docs nav ("Skills, Rules, Memories, Commands, Hooks"), exact event names/config format still unverified — dedicated page slug not discoverable via fetch or search this pass |
+| Hooks guide (6 events, Settings > Hooks, enable warning, Claude Code import) | https://docs.trae.ai/ide/automate-actions-with-hooks | 2026-12-15 | [official] — text read from the SPA's embedded page data |
+| Hook configuration reference (paths, `version`/`matcher`/`loop_limit`/`timeout` s default 30, exit codes, per-event deny shapes, `RunCommand` and other tool names) | https://docs.trae.ai/ide/hook-configuration-reference | 2026-12-15 | [official] — text read from the SPA's embedded page data; `/ide/hooks` redirects to an unrelated migration page |

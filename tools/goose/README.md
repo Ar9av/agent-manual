@@ -96,6 +96,7 @@ Any directory containing a `hooks/hooks.json` is picked up automatically at star
 | `Stop` | A turn completes / stop event received | — | ✅ |
 | `UserPromptSubmit` | User submits a prompt | Prompt text | ❌ |
 | `PreToolUse` | Before a tool executes | Tool name | ✅ |
+| `PreToolUseResult` | After the `PreToolUse` chain resolves (allowed or denied), before the tool runs or the denial is returned | Tool name | ❌ (observation only; awaited, so a slow hook delays the call) |
 | `PostToolUse` | After a tool succeeds | Tool name | ❌ |
 | `PostToolUseFailure` | After a tool fails | Tool name | ❌ |
 | `BeforeReadFile` | Before a file read | File path | ❌ |
@@ -103,7 +104,7 @@ Any directory containing a `hooks/hooks.json` is picked up automatically at star
 | `BeforeShellExecution` | Before a shell command runs | Shell command | ❌ |
 | `AfterShellExecution` | After a successful shell command | Shell command | ❌ |
 
-Only `PreToolUse` and `Stop` can actually block/deny the action; all other events are observation-only.
+12 events (official hooks reference, 2026-12-15). Only `PreToolUse` and `Stop` can actually block/deny the action; a block from any other event is ignored. A blocked `Stop` keeps the turn going, up to a consecutive-block cap (raise it with `GOOSE_STOP_HOOK_BLOCK_CAP`; default not documented).
 
 ### Hook Input (stdin JSON)
 
@@ -111,6 +112,7 @@ Only `PreToolUse` and `Stop` can actually block/deny the action; all other event
 {
   "event": "PreToolUse",
   "session_id": "identifier",
+  "matcher_context": "shell",
   "tool_name": "shell",
   "tool_input": { "command": "..." },
   "working_dir": "/path/to/directory"
@@ -121,14 +123,18 @@ Only `PreToolUse` and `Stop` can actually block/deny the action; all other event
 
 Either:
 - **Exit code `2`**, with the denial reason written to stderr, or
-- **stdout JSON** (must start with `{`), regardless of exit code:
+- **stdout JSON** (must start with `{`), regardless of exit code (stdout is checked whenever the exit code is not 2):
 ```json
 { "decision": "block", "reason": "explanation" }
 ```
 
+`decision` must be exactly `"block"`; `"deny"` is not a documented value. An empty reason becomes `denied by plugin hook`.
+
 When blocked, goose surfaces: *"Tool call denied by policy hook `<plugin>`: `<reason>`. Do not retry; this is a policy denial, not a transient failure."*
 
-Failed or timed-out hooks are logged but do not crash goose (fail-open for non-blocking events).
+**Failure behavior:** a non-zero exit other than 2, a crash, a timeout, invalid JSON or invalid UTF-8 on stdout all count as "no decision", and the tool call **proceeds** (fail-open). Set `"on_failure": "block"` on a `PreToolUse` command action (next to `type`/`command`/`timeout`; default `allow`) to deny the call when the hook fails. `Stop` hooks always fail open.
+
+**Timeout:** `timeout` is in **seconds**, default **30**.
 
 ### Example `hooks/hooks.json`
 
@@ -137,9 +143,9 @@ Failed or timed-out hooks are logged but do not crash goose (fail-open for non-b
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "shell",
+        "matcher": "^shell$",
         "hooks": [
-          { "type": "command", "command": "${PLUGIN_ROOT}/scripts/block-sudo.sh", "timeout": 10 }
+          { "type": "command", "command": "${PLUGIN_ROOT}/scripts/block-sudo.sh", "timeout": 10, "on_failure": "block" }
         ]
       }
     ],
@@ -158,9 +164,9 @@ Failed or timed-out hooks are logged but do not crash goose (fail-open for non-b
 }
 ```
 
-Notes: `matcher` is a **regular expression** (not a glob) tested against the tool name / file path / shell command depending on event; omit it (or use `".*"`) to match everything for that event. `${PLUGIN_ROOT}` (also exposed as the `PLUGIN_ROOT` env var) resolves to the plugin's own directory so scripts don't hardcode absolute paths.
+Notes: `matcher` is an unanchored **regular expression** (not a glob) tested against the tool name / file path / shell command depending on event; omit it (or use `".*"`) to match everything for that event. A bare `"*"` is invalid and the rule is **silently skipped**. Built-in `developer` tools appear unprefixed (`shell`, `edit`); other extensions' tools are `{extension}__{tool}`. Plugins can be disabled with `disabledPlugins` in `~/.config/goose/settings.json` or `<project>/.config/goose/settings.json`. The docs don't say whether Claude Code's `.claude/settings.json` hooks are loaded (❓). `${PLUGIN_ROOT}` (also exposed as the `PLUGIN_ROOT` env var) resolves to the plugin's own directory so scripts don't hardcode absolute paths.
 
-> **Live-verified 2026-07-23:** Built a real `block-sudo` plugin at `~/.agents/plugins/block-sudo/` (per the exact structure above) on a fresh Ubuntu 24.04 box running goose v1.44.0 with `gpt-4o-mini`, and confirmed end-to-end: the plugin loads at startup (`"Loaded plugin hooks", rule_count:1`), a `PreToolUse` hook targeting the shell tool correctly intercepts `sudo ls /root`, and returns exactly the documented denial message (*"Tool call denied by policy hook `block-sudo`: ...  Do not retry; this is a policy denial, not a transient failure."*). **One real discrepancy found:** the official docs' own example payload shows `"tool_name": "developer__shell"`, but the live payload for the built-in shell tool is actually `"tool_name": "shell"` (bare, no `developer__` prefix) — a matcher of `"developer__shell"` silently never matches and the hook never fires. Use `"shell"` (or omit the matcher / use `".*"`) instead. This page has been corrected accordingly; the official docs themselves still show the stale `developer__` prefix as of the fetch date above.
+> **Live-verified 2026-07-23:** Built a real `block-sudo` plugin at `~/.agents/plugins/block-sudo/` (per the exact structure above) on a fresh Ubuntu 24.04 box running goose v1.44.0 with `gpt-4o-mini`, and confirmed end-to-end: the plugin loads at startup (`"Loaded plugin hooks", rule_count:1`), a `PreToolUse` hook targeting the shell tool correctly intercepts `sudo ls /root`, and returns exactly the documented denial message (*"Tool call denied by policy hook `block-sudo`: ...  Do not retry; this is a policy denial, not a transient failure."*). **One real discrepancy found:** the official docs' own example payload shows `"tool_name": "developer__shell"`, but the live payload for the built-in shell tool is actually `"tool_name": "shell"` (bare, no `developer__` prefix) — a matcher of `"developer__shell"` silently never matches and the hook never fires. Use `"shell"` (or omit the matcher / use `".*"`) instead. This page has been corrected accordingly; the official docs still showed the stale `developer__` prefix as of the fetch date above. (As of 2026-12-15 the official hooks page agrees: the shell tool is `shell`, and the developer extension's tools are exposed without the prefix.)
 >
 > Because the hooks feature and the Open Plugins spec are recent additions (blog post dated 2026-05-14), other edge-case behavior may still evolve — re-verify tool-name matchers against your installed version rather than trusting either this page or the official docs blindly.
 
@@ -290,7 +296,7 @@ Parallel/independent task execution is done via **subrecipes** (see Recipes abov
 | Recipes overview | https://goose-docs.ai/docs/guides/recipes/ | 2026-07-23 | [official] |
 | Recipe reference (schema) | https://goose-docs.ai/docs/guides/recipes/recipe-reference/ | 2026-07-23 | [official] |
 | Hooks blog announcement | https://goose-docs.ai/blog/2026/05/14/goose-hooks/ | 2026-07-23 | [official] |
-| Hooks reference (events, blocking) | https://goose-docs.ai/docs/guides/context-engineering/hooks | 2026-07-23 | [official] |
+| Hooks reference (12 events incl. `PreToolUseResult`, `decision:block`, fail-open + `on_failure: "block"`, 30 s default timeout, `shell` tool name, `"*"` skipped, Stop cap) | https://goose-docs.ai/docs/guides/context-engineering/hooks | 2026-12-15 | [official] |
 | Plugins (Open Plugins spec) | https://goose-docs.ai/docs/guides/context-engineering/plugins/ | 2026-07-23 | [official] |
 | CLI commands reference | https://goose-docs.ai/docs/guides/goose-cli-commands/ | 2026-07-23 | [official] |
 | GitHub repo (current org, post-AAIF move) | https://github.com/aaif-goose/goose | 2026-07-23 | [official] |

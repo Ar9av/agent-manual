@@ -2,15 +2,16 @@
 
 > Prime Intellect's self-improving RLM agent: a persistent Python REPL *is* the tool surface, subagents are function calls, and skills are importable Python packages.
 
-**Vendor:** Prime Intellect | **License:** MIT | **Runtime:** Node.js (npm-delivered) + Python kernel
+**Vendor:** Prime Intellect | **License:** MIT | **Runtime:** native Rust binary + uv-managed Python kernel (as of 2026-12-15; the 0.9.x tested below was an npm-delivered TypeScript build)
 
 ## Links
 
 - Docs / install: https://app.primeintellect.ai/prime-agent
-- RLM programming model: https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/rlm.md
-- Skills: https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/skills.md
-- Providers: https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/providers.md
-- Long-running agents: https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/long-running-agents.md
+- README (now the main docs; the old `packages/coding-agent/docs/*.md` pages below return 404 since the Rust rewrite): https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/README.md
+- RLM programming model (404 on 2026-12-15): https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/rlm.md
+- Skills (404 on 2026-12-15): https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/skills.md
+- Providers (404 on 2026-12-15): https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/providers.md
+- Long-running agents (404 on 2026-12-15): https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/long-running-agents.md
 - RLM blog post: https://www.primeintellect.ai/blog/rlm
 - Continual Harness paper: https://arxiv.org/abs/2605.09998
 - GitHub: https://github.com/PrimeIntellect-ai/prime-agent
@@ -36,6 +37,16 @@ packages) of the `prime-agent` package. Two consequences worth knowing:
 
 Overridable via `PRIME_AGENT_DOWNLOAD_BASE_URL`, `PRIME_AGENT_RELEASE_CHANNEL`
 (default `stable`), `PRIME_AGENT_PACKAGE`, and `PRIME_AGENT_CMD`.
+
+> **Update (2026-12-15):** the current `install.sh` no longer does an npm
+> install. It downloads a checksummed native (Rust) tarball, bootstraps `uv` for
+> the Python runtime, links `~/.local/bin/prime-agent`, and uninstalls the old
+> global npm `prime-agent` package. Overrides are now
+> `PRIME_AGENT_DOWNLOAD_BASE_URL`, `PRIME_AGENT_RELEASE_CHANNEL`
+> (`stable`|`beta`), `PRIME_AGENT_VERSION`, `PRIME_AGENT_RUST_PREFIX`
+> (default `~/.local`) and `PRIME_AGENT_UV_BIN_DIR`. Windows:
+> `irm https://app.primeintellect.ai/prime-agent/install.ps1 | iex`. The npm
+> notes above apply to the 0.9.4 build tested on 2026-09-10.
 
 ## Configuration Files
 
@@ -68,6 +79,11 @@ prime-agent package <install|remove|list|update>
 Per-run loading: `-e/--extension <source>` (repeatable), `-ne` to disable
 extension discovery, `--skill <path>` (repeatable), `-ns` to disable skill
 discovery, `--prompt-template <path>`, `-np`, `--theme <path>`, `--no-themes`.
+❓ These flags are from the 0.9.x build; not re-checked against the Rust rewrite.
+
+Re-checked 2026-12-15: the current repo (Rust rewrite) has no hook
+configuration or hook events; the only "hooks" file is an internal OpenAI
+provider adapter.
 
 ## Built-in Tools
 
@@ -76,7 +92,7 @@ discovery, `--prompt-template <path>`, `-np`, `--theme <path>`, `--no-themes`.
 
 | Tool | Type | Verified |
 |------|------|----------|
-| `ipython` | shell / code execution (everything routes through it) | ✅ |
+| `ipython` | shell / code execution (everything routes through it) | ✅ (0.9.4; ❓ not re-checked on the Rust rewrite) |
 
 This is the most unusual tool surface in this repo. A five-part task (list a
 directory, grep for TODO, read a file, write a file, run a shell command)
@@ -117,8 +133,11 @@ disables built-in tools by default.
 
 ## Skills / Commands
 
-**Skills are executable Python packages** — importable, not markdown prompt
-files. A built-in skill creator turns recurring workflows into project or
+**Skills come in two kinds** (README, 2026-12-15; replaces "executable Python
+packages, not markdown"): Python skills in your **user** configuration are
+imported into the kernel and can run code, while **repository** skills are
+Markdown instructions (`skills/<name>/SKILL.md`) with no automatic code
+execution. A built-in skill creator turns recurring workflows into project or
 personal skills.
 
 `/refine` (the Continual Harness path) persists focused, reviewable lessons as
@@ -128,7 +147,7 @@ this "does not replace packaging and reviewing new executable skills."
 
 ## Agent / Subagent Configuration
 
-Subagents are built in and **called as functions**: `rlm(...)` spawns real child
+Subagents are built in and **called as functions**: `rlm.spawn(...)` (README, 2026-12-15; earlier docs wrote `rlm(...)`) spawns real child
 agents for parallel or background work and returns their results
 programmatically. The RLM model treats context as variables
 (*prompt-as-a-variable*) and tools/subagents as function calls inside the
@@ -203,3 +222,6 @@ prime-agent -p --provider openai --model gpt-5.4-mini "<task>"
 | Providers | https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/providers.md |
 | Long-running agents | https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/packages/coding-agent/docs/long-running-agents.md |
 | GitHub repo | https://github.com/PrimeIntellect-ai/prime-agent |
+| README: Rust rewrite, `rlm.spawn(...)`, Windows installer, user Python skills vs repo Markdown skills — fetched 2026-12-15 [official] | https://github.com/PrimeIntellect-ai/prime-agent/blob/HEAD/README.md |
+| Installer: native tarball + uv, retires npm package, new env overrides — fetched 2026-12-15 [official] | https://app.primeintellect.ai/prime-agent/install.sh |
+| Repo tree: no hook system; old `packages/coding-agent/docs/` pages gone (404) — fetched 2026-12-15 [official] | https://api.github.com/repos/PrimeIntellect-ai/prime-agent/git/trees/HEAD?recursive=1 |

@@ -22,13 +22,13 @@ There is **no local config file**. Hooks and agent settings are stored in the Az
 
 | Surface | Scope | Purpose |
 |---------|-------|---------|
-| **Builder → Hooks** (portal UI) | Agent level | Applies to the entire agent, all threads and all custom agents |
+| **Build + setup → Extensions → Hooks** (portal UI) | Agent level | Applies to the entire agent, all threads and all custom agents |
 | **Agent Canvas → Custom agent → Manage Hooks** (portal UI) | Custom-agent level | Applies only when that specific custom agent runs |
 | **REST API v2** — `PUT /api/v2/extendedAgent/agents/{agentName}` | Agent / custom-agent | Full YAML configuration schema (see below) |
 
 Both levels can coexist. When an agent-level hook and a custom-agent-level hook match the same event, **both run**, and **agent-level hooks fire first**.
 
-> The **Agent Canvas YAML** tab shows the v1 format and does **not** display hooks. Use the **Builder → Hooks** page to view/manage hooks.
+> The **Agent Canvas YAML** tab shows the v1 format and does **not** display hooks. Use **Build + setup → Extensions → Hooks** for agent-level hooks; custom-agent hooks are under **Build + setup → Workflows → Agent Canvas → edit custom agent → Manage Hooks**. Hooks set via the API stay active even though the YAML tab doesn't show them.
 
 ## Instruction File
 
@@ -43,7 +43,9 @@ Two hook events are currently supported. Each hook is implemented as either an L
 | Event | When | Can Block? |
 |-------|------|-----------|
 | `Stop` | Agent is about to return its final response | ✅ — reject to force the agent to continue |
-| `PostToolUse` | A tool finishes executing successfully | ✅ — block the result, or inject `additionalContext` |
+| `PostToolUse` | A tool finishes executing successfully | ⚠️ blocks the tool's **result**, not the call: the tool has already run. Can also inject `additionalContext` |
+
+> **No pre-tool event.** There is no `PreToolUse`, so a hook cannot stop a command before it runs. The official "block dangerous commands" example is a `PostToolUse` hook: `rm -rf` has already executed when it fires; the hook only withholds the result (the tutorial: `failMode: block` "blocks the tool result"). Use run modes to stop actions up front.
 
 ### Hook Types
 
@@ -105,7 +107,8 @@ Prompt hooks receive context via `$ARGUMENTS`; command hooks receive it as JSON 
 | `0` with no output | Allow (no objection) |
 | `0` with JSON | Parse JSON for decision |
 | `2` | Always block; stderr becomes the reason |
-| Other | Falls back to `failMode` (`allow` or `block`) |
+| Other (script crash) | Falls back to `failMode` (`allow` or `block`; default `allow` = fail open) |
+| Timeout | ❓ Not stated; the docs only say `failMode` handles "hook errors" |
 
 ### Configuration Reference
 
@@ -209,8 +212,8 @@ Not applicable in the CLI-skill sense. Behavior is shaped by `spec.instructions`
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Agent Hooks (concept) | https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks | 2026-09-12 | [official] |
-| Create & manage hooks (portal) | https://learn.microsoft.com/en-us/azure/sre-agent/create-manage-hooks-ui | 2026-09-12 | [official] |
-| Configure hooks (REST API v2) | https://learn.microsoft.com/en-us/azure/sre-agent/tutorial-agent-hooks | 2026-09-12 | [official] |
+| Agent Hooks (concept; 2 events, exit codes, `failMode`, portal path; page updated 2026-10-28) | https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks | 2026-12-15 | [official] |
+| Create & manage hooks (portal; Build + setup → Extensions → Hooks) | https://learn.microsoft.com/en-us/azure/sre-agent/create-manage-hooks-ui | 2026-12-15 | [official] |
+| Configure hooks (REST API v2; `failMode: block` blocks the tool result; page updated 2026-10-29) | https://learn.microsoft.com/en-us/azure/sre-agent/tutorial-agent-hooks | 2026-12-15 | [official] |
 </content>
 </invoke>

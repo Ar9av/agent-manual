@@ -73,7 +73,8 @@ On first run, the CLI walks you through LLM configuration, saved to `~/.openhand
 | `~/.openhands/agent_settings.json` | Global | LLM provider/model settings, saved on first run (confirmed via `openhands_cli/locations.py`'s `AGENT_SETTINGS_PATH`; earlier drafts of this page incorrectly called it `settings.json`) |
 | `~/.openhands/conversations/` | Global | Saved conversation history |
 | `~/.openhands/mcp.json` | Global | MCP server registrations (JSON; TOML format used pre-1.0.0 is no longer supported) |
-| `.openhands/hooks.json` | Project | Lifecycle hook definitions |
+| `.openhands/hooks.json` | Project | Lifecycle hook definitions (read from the working folder only; parent folders are not searched) |
+| `hooks/hooks.json` in a plugin | Plugin | Plugin-shipped hooks (`PLUGIN_ROOT` is set for these) |
 | `.openhands/hooks/` | Project | Hook shell scripts referenced by `hooks.json` |
 | `.agents/skills/<name>/SKILL.md` | Project | Current/recommended location for repo skills (microagents) |
 | `~/.agents/skills/<name>/SKILL.md` | Global (user) | User-level skills, loaded across all repos |
@@ -167,7 +168,7 @@ OpenHands has a dedicated, documented hooks system, configured per-repository vi
 
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `PreToolUse` (`pre_tool_use`) | Before the agent executes a tool | ✅ (exit code 2) |
+| `PreToolUse` (`pre_tool_use`) | Before the agent executes a tool | ✅ (exit code 2, or `"decision":"deny"`) |
 | `PostToolUse` (`post_tool_use`) | After a tool finishes executing | ❌ |
 | `UserPromptSubmit` | Before a user message is processed | ✅ |
 | `Stop` | When the agent attempts to finish/stop | ✅ (e.g., to enforce quality gates like passing lint) |
@@ -182,7 +183,7 @@ Hooks marked `"async": true` run in the background and can never block, regardle
 {
   "pre_tool_use": [
     {
-      "matcher": "terminal|*|/regex/",
+      "matcher": "terminal",
       "hooks": [
         {
           "type": "command",
@@ -196,7 +197,7 @@ Hooks marked `"async": true` run in the background and can never block, regardle
 }
 ```
 
-Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a `/regex/`.
+Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a regex (auto-detected, or wrapped in slashes, e.g. `"/terminal|browser/"`). Non-tool events use `"*"` or omit the matcher. Config keys may be snake_case (`pre_tool_use`) or PascalCase (`PreToolUse`). `timeout` is in seconds, default 60.
 
 > **Live-verified 2026-07-23:** Confirmed end-to-end on Ubuntu 24.04 with `openhands` v1.21.0 (installed via `uv tool install openhands`). A `PreToolUse` hook in `.openhands/hooks.json` matching `"terminal"` correctly intercepted a shell command and blocked it via `exit 2` — the CLI printed "✓ Hooks loaded" at startup and the agent reported "unable to run the command due to restrictions in place." One useful confirmation for anyone building a hook: the real `tool_name` sent on stdin for the shell tool is exactly `"terminal"` (matches this page's example) — a matcher of `"execute_bash"` or `"bash"` (names used by *other* agents in this catalog) will silently never match.
 
@@ -216,6 +217,8 @@ Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a 
 }
 ```
 
+`PostToolUse` adds `tool_response`; `UserPromptSubmit` adds `message`.
+
 ### Hook stdout Schema (optional)
 
 ```json
@@ -226,13 +229,17 @@ Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a 
 }
 ```
 
+`decision` takes only `"allow"` or `"deny"` (not `"block"`), and it **overrides the exit code**: a hook that exits 2 but prints `{"decision":"allow"}` lets the call through.
+
 ### Exit Code Behavior
 
 | Code | Meaning |
 |------|---------|
 | `0` | Allow the operation to proceed |
 | `2` | Block the operation |
-| Other | Error is logged but execution proceeds |
+| Other | Error is logged but execution proceeds (fails open) |
+
+❓ The docs don't say what happens on timeout, crash or invalid stdout JSON. Given that other non-zero exits proceed, assume a guard fails open unless it exits 2 or prints `deny` itself.
 
 ### Use Cases (per docs)
 
@@ -334,6 +341,7 @@ The Software Agent SDK is explicitly "a composable Python library" for building 
 | Headless mode | https://docs.openhands.dev/openhands/usage/cli/headless | 2026-07-23 | [official] |
 | MCP servers (CLI) | https://docs.openhands.dev/openhands/usage/cli/mcp-servers | 2026-07-23 | [official] |
 | Hooks | https://docs.openhands.dev/openhands/usage/customization/hooks | 2026-07-23 | [official] |
+| Hooks (re-checked: `decision` allow/deny overrides exit code; other non-zero proceeds; plugin `hooks/hooks.json`; no parent-folder search; timeout 60 s; failure on timeout/invalid JSON not stated) | https://docs.openhands.dev/openhands/usage/customization/hooks | 2026-12-15 | [official] |
 | Skills / microagents overview | https://docs.openhands.dev/overview/skills | 2026-07-23 | [official] |
 | SDK skill format (SKILL.md schema) | https://docs.openhands.dev/sdk/guides/skill | 2026-07-23 | [official] |
 | SDK MCP guide | https://docs.openhands.dev/sdk/guides/mcp | 2026-07-23 | [official] |

@@ -8,7 +8,7 @@
 
 - GitHub: https://github.com/charmbracelet/crush
 - README (primary docs): https://github.com/charmbracelet/crush/blob/main/README.md
-- Hooks guide: https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md
+- Hooks guide: https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/index.md (moved from `docs/hooks/README.md`)
 - Contributor/architecture guide: https://github.com/charmbracelet/crush/blob/main/AGENTS.md
 - Config schema: https://github.com/charmbracelet/crush/blob/main/schema.json (also available locally via `crush schema`)
 
@@ -71,25 +71,41 @@ Global context file paths are themselves configurable via `global_context_paths`
 
 ## Hooks
 
-Crush has a lightweight, still-evolving hook system (per the hooks guide, "preliminary" as of mid-2026). Hooks are user-defined shell commands declared in `crush.json` under a `"hooks"` key, matched against tool names, and run **in parallel** with results composed deterministically in config order (not first-to-finish).
+Crush has a still-evolving hook system (the hooks guide still calls support "preliminary" as of v1.0.0, released 2026-12-10). Hooks are user-defined shell commands declared in `crush.json` under a `"hooks"` key, or as `hook add <Event> --name … --matcher … --command … --timeout … --on-error …` lines in a `crushrc` (global `~/.config/crush/crushrc`, project `crushrc` / `.crushrc`; project wins). They are matched against tool names (regex) and run **in parallel**, deduplicated by `command`, with results composed deterministically in config order (not first-to-finish). Relative `command` paths resolve against the **current working directory**, not the config file.
 
 ### Supported Events
 
 | Event | When | Can Block? | Scope |
 |-------|------|-----------|-------|
-| `PreToolUse` | Before every top-level-agent tool call | ✅ (exit 2 = deny, exit 49 = halt turn) | Only the top-level agent — sub-agent tool calls are **not** intercepted (see Subagents caveat below — this scoping exists in the code even though the feature isn't user-facing yet) |
+| `PreToolUse` | Before a tool runs | ✅ (exit 2 or `decision: "deny"` = deny, exit 49 or `halt: true` = halt turn) | Tool events fire for **every agent, subagents included** (task tool, `agentic_fetch`), per the 2026-12-15 docs; earlier builds scoped this to the top-level agent |
+| `PostToolUse` | After a tool succeeds | ❌ (tool already ran; `deny` + `reason` becomes feedback; can `halt`, replace output, add context) | All agents |
+| `PostToolUseFailure` | After a tool fails | ❌ (`halt`, `context` only) | All agents |
+| `PermissionRequest` | A permission prompt is shown | ❌ observe | Not fired when a hook pre-approved, the tool is allow-listed, or in YOLO mode |
+| `PermissionResult` | Prompt granted, denied, or cancelled | ❌ observe | |
+| `SessionStart` | Session created, or resumed with `--continue` | ❌ observe | |
+| `SessionEnd` | App exits (2 s budget shared by all `SessionEnd` hooks) | ❌ observe | |
+| `TurnStart` | Agent begins processing a prompt (≈ Claude `UserPromptSubmit`) | ❌ observe | Top-level agent only |
+| `TurnEnd` | Agent finishes a turn (≈ Claude `Stop`) | ❌ observe | Top-level agent only |
+| `StopFailure` | Turn ends with a provider error | ❌ observe | Top-level agent only |
+| `Interrupt` | User cancels a turn | ❌ observe | |
+| `PreCompact` | Before context compaction | ✅ blocks compaction (`halt`, `deny`, `block`, or exit 2) | |
+| `PostCompact` | After context compaction | ❌ observe | |
 
-Currently `PreToolUse` is the only supported event; the hook engine's input/output parsing is also Claude-Code-compatible (`internal/hooks/input.go` notes "Crush + Claude Code compat").
+13 events (names are case-insensitive; snake_case accepted; an unknown name is a config error). `matcher` is only accepted on tool events. The output parser is Claude-Code-compatible (`internal/hooks/input.go`): it also reads `hookSpecificOutput.permissionDecision` / `updatedInput`, and maps `"block"` → deny and the deprecated `"approve"` → allow.
+
+**`decision: "allow"` is affirmative:** it skips the permission prompt. For "no opinion", omit `decision` (or send `null`).
 
 ### Hook Input (stdin JSON)
 
 ```jsonc
 {
   "event": "PreToolUse",
+  "hook_event_name": "PreToolUse",
   "session_id": "313909e",
   "cwd": "/home/user/project",
   "tool_name": "bash",
-  "tool_input": { "command": "npm test" }
+  "tool_input": { "command": "npm test" },
+  "tool_use_id": "call_01"
 }
 ```
 
@@ -113,9 +129,14 @@ Currently `PreToolUse` is the only supported event; the hook engine's input/outp
 | `0` | Success; stdout parsed as the JSON envelope above if present |
 | `2` | Block/deny the tool call; stderr is used as the deny reason |
 | `49` | Halt the entire agent turn; stderr is used as the halt reason |
-| Other | Non-blocking error is logged; tool call proceeds |
+| Other | Non-blocking error is logged; tool call proceeds (a JSON object on stdout is still applied) |
+| Timeout (default 30 s, unit seconds), missing/unrunnable command | Non-blocking: treated as "no opinion", tool call proceeds (**fail open**) |
+
+**Fail closed:** set `"on_error": "deny"` (crushrc `--on-error deny`) on a `PreToolUse` hook and any failure (timeout, command that can't run, other exit code without a JSON verdict) denies the call with a reason starting `hook failed:`. It has no effect on other events.
 
 > **Live-verified 2026-07-23:** Built a real `block-sudo` hook (`crush.json` → `hooks.PreToolUse`, matcher `"bash"`) on Ubuntu 24.04 running crush v0.86.0 with an OpenAI model, and confirmed the exit-2/stderr path exactly as documented: a hook script that `exit 2`s with the deny reason on stderr produced `Tool call blocked by hook. Reason: <exact stderr text>` in the session output, and the underlying `bash` tool call never ran. One thing worth flagging for anyone testing this themselves: printing a `{"decision":"block",...}` stdout envelope (the *Goose*-style schema) does **not** work here — Crush's own schema uses `"decision": "deny"` (not `"block"`), so a hook copy-pasted from another tool's convention will silently fail to surface its custom reason even though the exit-2 block still happens via the stderr fallback.
+>
+> **Update 2026-12-15 (source, not re-tested live):** current `main` (`internal/hooks/input.go` `parseDecision`) maps `"block"` → deny and also reads Claude's nested `hookSpecificOutput.permissionDecision`, so the v0.86.0 result above may no longer hold on v1.0.0. `"deny"` works on both.
 
 ### Example Config
 
@@ -127,14 +148,15 @@ Currently `PreToolUse` is the only supported event; the hook engine's input/outp
         "name": "no-rm-rf",
         "matcher": "^bash$",
         "command": "./hooks/no-rm-rf.sh",
-        "timeout": 10
+        "timeout": 10,
+        "on_error": "deny"
       }
     ]
   }
 }
 ```
 
-Default hook timeout is 30 seconds if not specified. A built-in "crush-hooks" skill (`internal/skills/builtin/crush-hooks/SKILL.md`) documents this system to the agent itself.
+Default hook timeout is 30 seconds if not specified. MCP tools are named `mcp__<server>__<tool>` (earlier releases: `mcp_<server>_<tool>`; old-spelling matchers still match names that didn't need cleaning). The shell tool is `bash`; `CRUSH_TOOL_INPUT_COMMAND` carries its command. A built-in "crush-hooks" skill (`internal/skills/builtin/crush-hooks/SKILL.md`) documents this system to the agent itself.
 
 ## Built-in Tools
 
@@ -232,6 +254,8 @@ Additional paths and disables are configurable via `options.skills_paths` / `opt
 Crush's internal `Coordinator` manages multiple named agents — at minimum a `"coder"` agent (main interactive agent) and a `"task"` agent (used for sub-tasks/delegation), each with its own Go-template system prompt (`internal/agent/templates/*.md.tpl`). ❓ End-user-facing configuration surface for defining custom named agents (beyond the built-in `coder`/`task`) is not clearly documented in the public README; treat as an internal architecture detail rather than a confirmed user-facing feature.
 
 > **Live-tested 2026-07-23 — subagents are NOT currently user-invokable, despite the scaffolding above.** Ran `crush run "Use a subagent/task tool to create subagent-test.txt..."` on v0.86.0; the main agent just did the work itself via its own `write` tool — no delegation occurred. Checked the built-in tools list directly against the `internal/agent/tools/` source tree on GitHub: there is **no `task`/`agent`/`delegate` tool** among the ~30 built-in tool files (bash, edit, view, grep, glob, etc. — see Built-in Tools above), so there is currently no mechanism for the LLM to invoke the "task" agent even though it's defined in the `Coordinator`. This is confirmed by the `Coordinator` interface's own source comment on `SetMainAgent`: `// INFO: (kujtim) this is not used yet — we will use this when we have multiple agents`. **Conclusion:** Crush's multi-agent architecture is real but not yet wired into a usable feature — don't rely on "ask Crush to delegate to a subagent" working today; the `coder`/`task` split is preparatory scaffolding, not a shipped subagent capability like Claude Code's `Task` tool or Goose's `delegate` tool.
+>
+> **Update 2026-12-15 (docs, not re-tested):** the v1.0.0 hooks docs say tool hooks fire for subagents "(the task tool, `agentic_fetch`, and friends)", which implies a task tool now exists. Re-test before relying on either finding.
 
 ## Multi-Model / Provider Routing
 
@@ -300,7 +324,12 @@ Out of the box, Crush recognizes standard env vars for built-in providers — in
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Main README (install, config, LSP, MCP, skills, providers) | https://github.com/charmbracelet/crush/blob/main/README.md | 2026-07-23 | [official] |
-| Hooks guide | https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md | 2026-07-23 | [official] |
+| Hooks guide (old path; now 404) | https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md | 2026-07-23 | [official] |
+| Hooks guide: overview ("preliminary", 13 events) | https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/index.md | 2026-12-15 | [official] |
+| Hooks: execution (events table, subagent scope, crushrc `hook add`, timeouts, `on_error`) | https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/02-execution.md | 2026-12-15 | [official] |
+| Hooks: input/output (stdin JSON, envelope, exit codes 0/2/49) | https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/03-input-output.md | 2026-12-15 | [official] |
+| Hooks: reference (PreCompact `block`, exit codes per event) | https://github.com/charmbracelet/crush/blob/main/docs/integrations/hooks/05-reference.md | 2026-12-15 | [official] |
+| Hook output parser (`block`/`approve` aliases, `hookSpecificOutput`) | https://github.com/charmbracelet/crush/blob/main/internal/hooks/input.go | 2026-12-15 | [github] |
 | Repo metadata (description, license) | https://github.com/charmbracelet/crush (via `gh api repos/charmbracelet/crush`) | 2026-07-23 | [official] |
 | Repository file tree (built-in tools, commands, skills paths) | https://github.com/charmbracelet/crush (via `gh api .../git/trees/main`) | 2026-07-23 | [official] |
 | Root `AGENTS.md` (architecture, providers, subagent coordinator) | https://github.com/charmbracelet/crush/blob/main/AGENTS.md | 2026-07-23 | [official] |

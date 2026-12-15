@@ -1,13 +1,15 @@
 # Reasonix (DeepSeek-Reasonix)
 
-> DeepSeek-native Go/TypeScript terminal agent engineered around prefix-cache stability, with Claude-Code-shaped JSON hooks and a fail-closed bash sandbox.
+> DeepSeek-native Go/TypeScript terminal agent engineered around prefix-cache stability, with exit-code shell hooks (Claude-named events) and a fail-closed bash sandbox.
+
+> **Status: ⛔ Discontinued 2026-11-12.** The repo (renamed `esengine/DeepSeek-Reasonix`) is archived, and the final release is v2.61.0. Source: [repo README](https://github.com/esengine/DeepSeek-Reasonix), checked 2026-12-15.
 
 **Vendor:** ESEngine (community) | **License:** MIT | **Runtime:** Go core + npm-delivered prebuilt native binary
 
 ## Links
 
 - Docs / site: http://reasonix.io/
-- Hooks: https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/DESKTOP_HOOKS.zh-CN.md
+- Hooks: https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/GUIDE.md#hooks (the old `DESKTOP_HOOKS.zh-CN.md` returns 404 as of 2026-12-15)
 - Config paths: https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/CONFIG_PATHS.md
 - Provider catalog: https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/PROVIDER_CATALOG.md
 - Reasoning providers: https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/REASONING_PROVIDERS.md
@@ -95,27 +97,53 @@ shell commands, and MCP servers. A project's ordinary `.env` is unaffected.
 
 ## Hooks
 
-Claude-Code-shaped JSON hooks that execute local shell commands at session,
+Shell-command hooks with Claude Code event names that execute at session,
 user-input, tool-call, model-return, and compaction points. The desktop app's
-Settings → Hooks editor reads and writes the same `settings.json`.
+Settings → Hooks editor reads and writes the same `settings.json`. **The
+contract is not Claude's JSON:** for native Reasonix hooks the exit code is the
+verdict, and a stdout `permissionDecision:"deny"` is ignored (see below).
 
 ### Supported Events
 
+14 events per the official guide (2026-12-15). Only two can block.
+
 | Event | When | Can Block? |
 |-------|------|-----------|
-| `SessionStart` | session begins | ❌ |
-| `SessionEnd` | session ends | ❌ |
-| `UserPromptSubmit` | user input submitted | ✅ |
-| `PreToolUse` | before a tool call | ✅ |
-| `PostToolUse` | after a tool call | ❌ |
-| `PostLLMCall` | after a model response returns | ❓ |
-| `PreCompact` | before context compaction | ❓ |
-| `Stop` | turn finished | ❌ |
-| `SubagentStop` | subagent finished | ❌ |
-| `Notification` | notification raised | ❌ |
+| `SessionStart` | session becomes active | ❌ (stdout injected once as context) |
+| `SessionEnd` | session closed or rotated by `/new` | ❌ |
+| `UserPromptSubmit` | before a user prompt starts a turn | ✅ exit 2 |
+| `PreToolUse` | before a tool call, after matching | ✅ exit 2 |
+| `PermissionRequest` | before an approval prompt is shown | ❌ (native hooks cannot answer the prompt) |
+| `PostToolUse` | after a tool call (success or failure) | ❌ |
+| `PostToolUseFailure` | after a tool call returned an error | ❌ |
+| `PostLLMCall` | after each model turn | ❌ (exit-0 stdout replaces stored reasoning text) |
+| `PreCompact` | before compaction | ❌ (stdout becomes summary guidance) |
+| `Stop` / `StopFailure` | turn ends / fails | ❌ |
+| `SubagentStart` / `SubagentStop` | around a foreground `task` call only | ❌ |
+| `Notification` | agent needs the user's attention | ❌ |
 
-❓ Blocking semantics are confirmed for the tool/prompt gates; `PostLLMCall` and
-`PreCompact` blocking was not verified.
+### Exit Codes and Failure Mode
+
+Payload: one line of JSON on stdin with **camelCase** fields (`event`,
+`sessionId`, `cwd`, and per event `toolName`, `toolArgs`, `prompt`,
+`toolResult`, `error`). The shell command is at `toolArgs.command`.
+
+| Outcome | `PreToolUse` / `UserPromptSubmit` | Other events |
+|---------|-----------------------------------|--------------|
+| exit 0 | passes (JSON deny on stdout **ignored** for native hooks) | passes |
+| exit 2 | **blocks**; model gets `blocked: <hook> … <stderr, or stdout if empty>` | warns only |
+| other exit / crash (1, 127 missing file) | **runs** (warns) | warns |
+| timeout | **blocks** | warns |
+
+So a native Reasonix hook must `exit 2` to deny. ⚠️ Source
+(`internal/ext/hook/hook.go`, 2026-12-15) honors a Claude JSON deny
+(`hookSpecificOutput.permissionDecision`, `decision.behavior`, or top-level
+`decision:"block"` on `UserPromptSubmit`) **only** for hooks imported in Claude
+format (from `.claude/settings.json` or plugin packages); the guide does not
+document this. ❓ Sources disagree on a hook that cannot be spawned: the guide
+says it does not block, while `decideOutcome` in the same source file returns
+block for a spawn error on the two blocking events. A missing script run
+through the shell exits 127 and does not block either way.
 
 ### Example Config
 
@@ -147,8 +175,27 @@ Settings → Hooks editor reads and writes the same `settings.json`.
 Project hooks run before global hooks; within a scope, array order. On a
 blocking event, the **first** blocking hook stops the rest from running.
 
+Fields: `match` is an **anchored** regex over the tool name (`file` does not
+match `read_file`; empty or `*` = every tool; the shell tool is `bash`).
+`timeout` is in **milliseconds**, default 5000 for `PreToolUse`,
+`PermissionRequest`, `UserPromptSubmit` and 30000 otherwise. A malformed
+`settings.json` loads no hooks (and does not stop Reasonix).
+
+> ⚠️ The native schema is flat: each array entry is `{match, command, timeout,
+> …}`. There is no `matcher` field and no nested `hooks` array (`HookConfig`
+> in `hook.go`). A Claude-shaped block pasted into `.reasonix/settings.json`
+> parses with an empty `command`, so ❓ it is skipped or errors rather than
+> gating anything: treat it as fail-open. Claude-shaped hooks are only mapped
+> when they come from `.claude/settings.json` or plugin packages.
+
+**Trust gate:** project hooks are held back until the user approves them
+(`reasonix trust`); editing the file or a workspace script it names withdraws
+the approval. `reasonix review` never runs project hooks, and the read-only
+observe posture loads no hooks at all.
+
 > ⚠️ Saving hooks requires a **restart** to take effect. `/new` starts a new
-> conversation but does not re-read the hook configuration.
+> conversation but does not re-read the hook configuration. ❓ Not restated in
+> the current official guide.
 
 ### Inspection
 
@@ -334,7 +381,9 @@ Ubuntu 24.04.4, Reasonix 1.38.3, OpenAI `gpt-5.4-mini`.
 
 | Topic | URL |
 |-------|-----|
-| Hooks | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/DESKTOP_HOOKS.zh-CN.md |
+| Hooks (14 events, exit-2-only blocking, timeout ms defaults, anchored `match`, `reasonix trust` gate) — fetched 2026-12-15 [official] | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/GUIDE.md#hooks |
+| Hook source: JSON deny honored only for Claude-format hooks; timeout/spawn error blocks on blocking events — fetched 2026-12-15 [official] | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/internal/ext/hook/hook.go |
+| Old hooks page (404 on 2026-12-15) | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/DESKTOP_HOOKS.zh-CN.md |
 | Config paths | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/CONFIG_PATHS.md |
 | Provider catalog | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/PROVIDER_CATALOG.md |
 | Reasoning providers | https://github.com/esengine/DeepSeek-Reasonix/blob/HEAD/docs/REASONING_PROVIDERS.md |

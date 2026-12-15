@@ -7,8 +7,9 @@
 ## Links
 
 - Docs home: https://docs.warp.dev/
-- Agent platform overview: https://docs.warp.dev/agent-platform/
-- Oz CLI reference: https://docs.warp.dev/reference/cli/
+- Agent platform overview: https://docs.warp.dev/agents/ (old `/agent-platform/` paths redirect here)
+- Warp Agent CLI: https://docs.warp.dev/agents/cli/
+- Oz CLI reference: https://docs.warp.dev/agents/cli/oz-cli/ (old `/reference/cli/` redirects here)
 - GitHub (client): https://github.com/warpdotdev/warp
 - Downloads: https://www.warp.dev/download
 
@@ -19,6 +20,8 @@
 Warp is **primarily a GUI terminal application**, not a CLI-only tool like the other entries in this catalog. Its "Agent Mode" is an AI agent embedded in that terminal UI — you install and run Warp itself (macOS/Linux/Windows desktop app), not a standalone `npm install -g` style CLI, for the interactive experience.
 
 However, Warp also ships **`oz`**, a separate command-line tool for running/managing Warp's **cloud agents** headlessly — "the command-line tool for running and managing Warp's cloud agents from any terminal, script, or CI pipeline," usable in CI pipelines, headless servers, VMs, Codespaces, and containers via `WARP_API_KEY` non-interactive auth. `oz agent run` executes locally; `oz agent run-cloud` dispatches to Warp's cloud infrastructure. See the Notes section for the full CLI-vs-GUI distinction. [official]
+
+> **Update (2026-12-15):** Warp now also ships the **Warp Agent CLI** (`warp` command; `curl -fsSL https://app.warp.dev/download/agent-cli | bash` or `brew install --cask warp-agent-cli`), which runs the Warp Agent in any terminal. Its settings live in `settings.toml` (macOS `~/.warp_cli/settings.toml`, Linux `~/.config/warp-terminal/cli/settings.toml`, Windows `%LOCALAPPDATA%\warp\Warp\config\cli\settings.toml`), with permissions in `[agents.execution_profiles.default]` (`execute_commands`, `command_allowlist`, `command_denylist`, …). The docs now call `oz` "a supported legacy interface". [official]
 
 ## Installation
 
@@ -60,7 +63,7 @@ oz agent run --prompt "analyze this codebase"
 | `~/.agents/skills/<name>/SKILL.md` | Global | Global Skill definitions |
 | Warp Drive (cloud-synced, not a local file) | Global/Team | Global Rules, Workflows, Notebooks, Environment Variables, Agent Profiles — managed via Settings UI, not plain files |
 
-Filenames for rule files **must be all-caps** (`AGENTS.md`/`WARP.md`) — lowercase variants are not recognized. [official]
+Warp discovers `AGENTS.md` and `WARP.md` **case-insensitively**, but `/init` checks only for the uppercase names on case-sensitive filesystems, so use `AGENTS.md`. [official, rules page 2026-12-15; this replaces an earlier "must be all-caps" claim]
 
 ## Instruction File
 
@@ -88,6 +91,8 @@ Instead, extensibility/control is achieved through:
 - **Skills** (`SKILL.md`) — reusable instruction sets, invocable via natural language or `/skill-name` slash commands, closer to prompt-level extensibility than a lifecycle hook.
 
 There is no shell-script-executing hook mechanism analogous to Claude Code/Devin CLI hooks documented for Warp. [official, absence inferred from lack of docs coverage]
+
+Re-checked 2026-12-15 against the full docs export (`llms-full.txt`) and the Warp Agent CLI docs: still no agent hook events for Warp's own agent, in the app or the CLI. The only "hooks" are Warp Factories worker setup/teardown commands (run before and after a cloud task, not around tool calls). ❓ A 2026-12-03 changelog line says "Factory agent hooks now load when deferred repositories are checked out" without defining them; the docs do not say what they are.
 
 ## Built-in Tools / Capabilities
 
@@ -179,3 +184,7 @@ Warp does not document discrete "subagent" profile files akin to Devin's `.devin
 | Pricing / plans and billing | https://docs.warp.dev/support-and-community/plans-and-billing/ | 2026-07-23 | [official] |
 | GitHub repo (client, AGPL-3.0) | https://github.com/warpdotdev/warp | 2026-07-23 | [official] |
 | Terminal & Agent modes | https://docs.warp.dev/agent-platform/local-agents/interacting-with-agents/terminal-and-agent-modes/ | 2026-07-23 | [official] |
+| URL moves: `/agent-platform/…` → `/agents/…`, `/reference/cli/` → `/agents/cli/oz-cli/`, profiles page → `/agents/capabilities/agent-profiles-permissions/` | https://docs.warp.dev/agents/ | 2026-12-15 | [official] |
+| Rules: case-insensitive `AGENTS.md`/`WARP.md` discovery, `WARP.md` wins when both exist | https://docs.warp.dev/agents/capabilities/rules/ | 2026-12-15 | [official] |
+| Warp Agent CLI (install, `settings.toml` paths, execution profiles, Oz CLI now legacy) | https://docs.warp.dev/agents/cli/ | 2026-12-15 | [official] |
+| Full docs export searched for hooks (none for the Warp agent; Factories setup/teardown hooks only) | https://docs.warp.dev/llms-full.txt | 2026-12-15 | [official] |
