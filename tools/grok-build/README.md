@@ -6,6 +6,7 @@
 
 ## Links
 
+- Desktop app (formerly Cursor): [Grok Build Desktop](../cursor/)
 - Docs: https://docs.x.ai/build/overview
 - GitHub: https://github.com/xai-org/grok-build
 - Announcement (product launch): https://x.ai/news/grok-build-cli
@@ -201,6 +202,7 @@ Plugins bundle skills, agents, hooks, MCP servers, and language-server integrati
 
 ## Notes
 
+- Since 30 Nov 2026 this TUI is the companion terminal product of the Grok Build desktop app (formerly Cursor, see [`tools/cursor`](../cursor/)) and now ships Cursor's agent harness and third-party models (source: https://grok.com/news/cursor-is-now-grok-build).
 - The July 15, 2026 open-source release covers four components per xAI's own framing: the **agent loop** (context assembly, response parsing, tool-call dispatch), **tools** (read/edit/search/execute), the **terminal UI** (rendering, input, plan review, inline diffs), and the **extension system** (skills, plugins, hooks, MCP servers, subagents).
 - This is **source-available transparency, not a community-governed OSS project**: per the repo's `CONTRIBUTING.md`, external contributions are not accepted, and press coverage independently reported GitHub issues being disabled. Treat it as "read the source to understand behavior," not "send a PR."
 - Grok Build ships the same `grok` CLI that powers xAI's Grok 4.5 agentic coding stack (per xAI's open-source announcement); it was previously available in early beta to SuperGrok / X Premium Plus subscribers before this open-source release.
@@ -227,3 +229,4 @@ Plugins bundle skills, agents, hooks, MCP servers, and language-server integrati
 | Docs: Settings | https://docs.x.ai/build/settings | 2026-08-15 | [official] — re-verified, all claims still supported |
 | Docs: Project Rules (instruction file discovery: AGENTS.md/CLAUDE.md variants, `.grok/rules/`) | https://docs.x.ai/build/features/project-rules | 2026-08-15 | [official] |
 | Changelog (existence only — not content) | https://x.ai/build/changelog | 2026-08-15 | [official] — HTTP 403 from Cloudflare bot-protection on every fetch attempt this pass; page appears to exist (indexed with title "Grok Build Changelog") but content unconfirmed |
+| Rename announcement: "Cursor is now Grok Build" (TUI is the desktop app's companion terminal product) | https://grok.com/news/cursor-is-now-grok-build | 2026-12-15 | [official] |
