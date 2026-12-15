@@ -86,6 +86,10 @@ allow_managed_hooks_only = true
 | `PostCompact` | After conversation compaction | Turn |
 | `SubagentStop` | A subagent finishes | Turn |
 | `Stop` | A conversation turn completes | Turn |
+| `PreModelRequest` | Before each model request attempt, including retries (diagnostic only; cannot change context or block) | Turn |
+| `PostModelRequest` | Reports the outcome of each model request attempt (diagnostic only) | Turn |
+| `Interrupt` | User interrupts an active main-thread turn (not run for subagents; matcher ignored; 1 s default timeout, 3 s max) | Turn |
+| `SessionEnd` | Main thread ends (not run for subagents; 1 s default timeout, 3 s max) | Session |
 
 > Note: `apply_patch` now correctly emits `PreToolUse`/`PostToolUse` hooks — this was fixed in [PR #18391](https://github.com/openai/codex/pull/18391) ('fix(core): emit hooks for apply_patch edits'), which closed [issue #16732](https://github.com/openai/codex/issues/16732). Hook reliability for MCP tool calls may still vary.
 
@@ -228,7 +232,7 @@ https://developers.openai.com/codex/github-action
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks reference | https://developers.openai.com/codex/hooks (redirects to https://learn.chatgpt.com/docs/hooks) | 2026-07-23 | [official] |
+| Hooks reference | https://developers.openai.com/codex/hooks (redirects to https://learn.chatgpt.com/docs/hooks) | 2026-12-15 | [official] |
 | CLI reference | https://developers.openai.com/codex/cli/reference (redirects to https://learn.chatgpt.com/docs/developer-commands) | 2026-07-23 | [official] |
 | CLI features | https://developers.openai.com/codex/cli/features | 2026-06-26 | [official] |
 | Config reference | https://developers.openai.com/codex/config-reference (redirects to https://learn.chatgpt.com/docs/config-file/config-reference) | 2026-07-23 | [official] |

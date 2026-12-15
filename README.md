@@ -24,7 +24,7 @@
 | Tool | Vendor | Config format | Hooks | MCP | Official docs |
 |------|--------|--------------|-------|-----|--------------|
 | [Claude Code](tools/claude-code/) | Anthropic | JSON | ✅ Full (35 events) | ✅ | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
-| [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (10 events) | ✅ | [developers.openai.com/codex](https://developers.openai.com/codex) |
+| [Codex CLI](tools/codex/) | OpenAI | TOML | ✅ Full (14 events) | ✅ | [developers.openai.com/codex](https://developers.openai.com/codex) |
 | [GitHub Copilot](tools/github-copilot/) | GitHub/Microsoft | JSON | ✅ Full (13 events) | ✅ | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
 | [Gemini CLI](tools/gemini-cli/) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
 | [Factory Droid](tools/factory-droid/) | Factory.ai | JSON | ✅ Full (9 events) | ✅ | [docs.factory.ai](https://docs.factory.ai) |
@@ -145,7 +145,7 @@ How the same lifecycle moment is named across tools:
 | Agent turn ends | `Stop` | `Stop` | `AfterAgent` | `agentStop` | `Stop` | `Stop` | `stop` | `Stop` | — | — | `Stop` | `Stop` | `turn_end` | `Stop` |
 | Subagent starts | `SubagentStart` | `SubagentStart` | — | `subagentStart` | `SubagentStart` | — | `subagentStart` | — | — | — | — | `SubagentStart` | — | `SubagentStart` |
 | Session starts | `SessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `session.created` | — | `SessionStart` | `SessionStart` | `session_start` | `SessionStart` |
-| Session ends | `SessionEnd` | — | `SessionEnd` | `sessionEnd` | — | `SessionEnd` | `sessionEnd` | — | — | — | `SessionEnd` | `SessionEnd` | `session_end` | — |
+| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | — | `SessionEnd` | `sessionEnd` | — | — | — | `SessionEnd` | `SessionEnd` | `session_end` | — |
 | Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | — | — | `PreCompact` ❓ | — | `PreCompact` | — | `PreCompact` |
 | Permission request | `PermissionRequest` | `PermissionRequest` | — | `permissionRequest` | — | — | — | `PermissionRequest` | — | — | `PermissionRequest` | `PermissionDenied` | — | `PermissionRequest` |
 | LLM call | — | — | `BeforeModel` / `AfterModel` | — | — | — | — | — | — | — | — | — | — | `PreLLMCall` / `PostLLMCall` |
