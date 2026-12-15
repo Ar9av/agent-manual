@@ -55,7 +55,7 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | [Cline](tools/cline/) | Cline Bot Inc. | JSON + Markdown rules | ✅ Full (8 events, Unix-only) | ✅ | [docs.cline.bot](https://docs.cline.bot) |
 | [Kilo Code](tools/kilo-code/) | Kilo-Org | JSONC | ⚠️ Experimental plugin hooks only (no shell hooks) | ✅ | [kilo.ai/docs](https://kilo.ai/docs) |
 | [Junie](tools/junie/) | JetBrains s.r.o. | JSON | ✅ Full (9 events; fail-open unless `blockOnError`) | ✅ | [junie.jetbrains.com/docs](https://junie.jetbrains.com/docs/) |
-| [Grok Build](tools/grok-build/) | xAI | TOML | ✅ Full (14 events) | ✅ | [docs.x.ai/build](https://docs.x.ai/build/overview) |
+| [Grok Build](tools/grok-build/) | xAI | TOML | ✅ Full (14 events; fail-open unless `failClosed`) | ✅ | [docs.grok.com/build](https://docs.grok.com/build/features/hooks) |
 | [Muse Code](tools/muse-code/) | Meta (Meta Superintelligence Labs) | JSON | ✅ Full (17 events) | ✅ | [dev.meta.ai/docs/muse-code](https://dev.meta.ai/docs/muse-code) |
 | [DeepSeek Harness](tools/deepseek-harness/) | DeepSeek | YAML (Cordis patches) | ⚠️ Via bridge plugin only (7 of ~30 Claude Code events) | ✅ | [deepseek.com/harness](https://deepseek.com/harness/en/) |
 | [jcode](tools/jcode/) | Solo Systems | TOML | ✅ Full (8 events) | ✅ | [jcode.sh/docs](https://jcode.sh/docs) |

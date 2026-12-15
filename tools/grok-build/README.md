@@ -9,7 +9,9 @@
 ## Links
 
 - Desktop app (formerly Cursor): [Grok Build Desktop](../cursor/)
-- Docs: https://docs.x.ai/build/overview
+- Docs: https://docs.grok.com/build/overview (Terminal UI; `docs.x.ai/build/*` now 301-redirects to `docs.grok.com/build/*`)
+- Hooks (Terminal UI): https://docs.grok.com/build/features/hooks
+- Hooks (Agents Window, the desktop app that was Cursor): https://docs.grok.com/build/agents-window/hooks (see `tools/cursor/`)
 - GitHub: https://github.com/xai-org/grok-build
 - Announcement (product launch): https://x.ai/news/grok-build-cli
 - Announcement (open source): https://x.ai/news/grok-build-open-source
@@ -22,10 +24,10 @@
 
 ```sh
 # macOS / Linux / Git Bash
-curl -fsSL https://x.ai/cli/install.sh | bash
+curl -fsSL https://x.ai/cli/unified/install.sh | bash
 
 # Windows PowerShell
-irm https://x.ai/cli/install.ps1 | iex
+irm https://x.ai/cli/unified/install.ps1 | iex
 
 # verify
 grok --version
@@ -68,16 +70,22 @@ The agent reads `AGENTS.md` (project root, discovered automatically). Per the of
 
 ## Hooks
 
-Hooks run scripts (or webhooks) on tool- and session-lifecycle events. Managed in the TUI via `/hooks`. Discovered from `~/.grok/hooks/*.json`, project `<project>/.grok/hooks/*.json`, and from enabled plugins; for compatibility, Grok Build also reads `.claude/settings.json` and `.cursor/hooks.json` hook definitions.
+Hooks run scripts (or webhooks) on tool- and session-lifecycle events. Managed in the TUI via `/hooks`. Discovered from `~/.grok/hooks/*.json`, project `<project>/.grok/hooks/*.json`, and from enabled plugins; for compatibility, Grok Build also reads Claude Code's `.claude/settings.json` and the Grok Build desktop app's `.cursor/hooks.json` (camelCase event names included). A hook registered in more than one of these files runs once per file (claw-hooks, third-party).
+
+**Two products, two hook systems.** This page covers the **Terminal UI** (`grok`). Cursor's hooks docs now redirect to the **Agents Window** page at `docs.grok.com/build/agents-window/hooks` ("Cursor is now Grok Build"); that system uses `.cursor/hooks.json`, camelCase events and a flat `permission` deny, and is documented in `tools/cursor/`.
+
+**Trust:** the first time you open a repo with project hooks, grant trust with `/hooks-trust` or launch with `--trust`. The decision is stored in `~/.grok/trusted_folders.toml` and also covers project MCP and LSP servers.
 
 ### Supported Events
+
+14 events (Terminal UI hooks docs, 2026-12-15).
 
 | Event | When it fires | Can Block? |
 |-------|---------------|-----------|
 | `SessionStart` | A session starts | ❌ |
 | `SessionEnd` | A session ends | ❌ |
-| `UserPromptSubmit` | User submits a prompt | ❌ |
-| `PreToolUse` | A tool is about to run | ✅ (exit 2 denies) |
+| `UserPromptSubmit` | User submits a prompt | ✅ (exit 2, or `{"decision":"block","reason"}`; reason shown to you, not the model) |
+| `PreToolUse` | A tool is about to run | ✅ (exit 0 + `{"decision":"deny","reason"}`, or exit 2) |
 | `PostToolUse` | Tool call completes successfully | ❌ |
 | `PostToolUseFailure` | Tool call fails | ❌ |
 | `PermissionDenied` | Permission system denies a tool call | ❌ |
@@ -103,11 +111,13 @@ This is a shorter, flatter event list than some competitors. Per the official Ho
   "toolInput": { "command": "..." }
 }
 ```
-(`toolName` / `toolInput` present only for tool-related events.)
+(`toolName` / `toolInput` present only for tool-related events. Fields are camelCase. The value of `toolName` for the native shell tool is ❓: the docs say Claude names such as `Bash`, `Read` and `Edit` are mapped to Grok's automatically in matchers, but never print the native name. claw-hooks therefore dispatches on the shape of `toolInput.command`, not on the name.)
+
+Environment variables: `GROK_HOOK_EVENT`, `GROK_HOOK_NAME`, `GROK_SESSION_ID`, `GROK_WORKSPACE_ROOT`.
 
 ### Hook Output (stdout JSON)
 
-Only meaningful for `PreToolUse`; other ("passive") events have their stdout ignored:
+Only meaningful for `PreToolUse` and `UserPromptSubmit` (which uses `"decision":"block"`); other ("passive") events have their stdout ignored. The docs don't document Cursor's `permission` field or Claude's nested `hookSpecificOutput` for `.grok/hooks/` files:
 
 ```json
 { "decision": "deny", "reason": "Unsafe command detected" }
@@ -119,7 +129,11 @@ Only meaningful for `PreToolUse`; other ("passive") events have their stdout ign
 |------|---------|
 | `0` | Allow (`PreToolUse`); success (passive events) |
 | `2` | Deny (`PreToolUse` only) |
-| Other / timeout / crash | Fail-open — tool call proceeds, failure recorded in session |
+| Other / timeout / crash / malformed output | Fail-open by default: "Only an explicit `deny` blocks." The failure is recorded and the tool call proceeds |
+
+**Fail-closed switch:** set `"failClosed": true` on a hook to deny on timeout, crash or unreadable output. It applies only to `PreToolUse` and `UserPromptSubmit`; on other events it is ignored and logged. In `.claude/settings.json` the same switch is `"onFailure": "block"`; `.cursor/hooks.json` follows the same rules, so set `failClosed` there too.
+
+**Timeouts** are in **seconds**. Defaults: 5 for `PreToolUse` and most events; 30 for `UserPromptSubmit`; 600 for `PostToolUse`, `Stop` and `SubagentStop`; 1.5 for `SessionEnd` (values above 60 are clipped to 60). A 5 s default is short for a hook that calls a remote judge; raise it explicitly.
 
 ### Example Config
 
@@ -135,6 +149,8 @@ Only meaningful for `PreToolUse`; other ("passive") events have their stdout ign
   }
 }
 ```
+
+The `Bash` matcher is the official example and relies on the documented Claude-name mapping.
 
 ---
 
@@ -227,7 +243,10 @@ Plugins bundle skills, agents, hooks, MCP servers, and language-server integrati
 | Docs: Subagents | https://docs.x.ai/build/features/subagents | 2026-08-15 | [official] — re-verified; built-in types and paths confirmed, worktree-isolation mechanism still undetailed |
 | Docs: Modes and Commands (slash commands, plan mode, auto mode) | https://docs.x.ai/build/modes-and-commands | 2026-08-15 | [official] — re-verified, all claims still supported |
 | Docs: MCP Servers | https://docs.x.ai/build/features/mcp-servers | 2026-08-15 | [official] — re-verified, all claims still supported |
-| Docs: Hooks | https://docs.x.ai/build/features/hooks | 2026-08-15 | [official] — re-verified; confirmed `http` is a second documented hook `type` alongside `command` |
+| Docs: Hooks (14 events; `decision:deny` / exit 2; `UserPromptSubmit` `decision:block`; fail-open default; `failClosed`; seconds timeouts and defaults; `/hooks-trust`; env vars; Claude-name mapping) | https://docs.grok.com/build/features/hooks (`docs.x.ai/build/features/hooks` 301s here) | 2026-12-15 | [official] |
+| Docs: Terminal UI overview (unified install script; Agents Window is the desktop app) | https://docs.grok.com/build/overview (`docs.x.ai/build/overview` 301s here) | 2026-12-15 | [official] |
+| Agents Window hooks (former Cursor hooks page) | https://docs.grok.com/build/agents-window/hooks | 2026-12-15 | [official] |
+| Hooks in several compat files run once per file; dispatch by `toolInput` shape | [owayo/claw-hooks](https://github.com/owayo/claw-hooks) `06443f3` | 2026-12-15 | [third-party] |
 | Docs: Settings | https://docs.x.ai/build/settings | 2026-08-15 | [official] — re-verified, all claims still supported |
 | Docs: Project Rules (instruction file discovery: AGENTS.md/CLAUDE.md variants, `.grok/rules/`) | https://docs.x.ai/build/features/project-rules | 2026-08-15 | [official] |
 | Changelog (existence only — not content) | https://x.ai/build/changelog | 2026-08-15 | [official] — HTTP 403 from Cloudflare bot-protection on every fetch attempt this pass; page appears to exist (indexed with title "Grok Build Changelog") but content unconfirmed |
