@@ -35,10 +35,12 @@ Commands installed: `vibe` and `vibe-acp`. macOS and Linux are the primary platf
 |------|-------|---------|
 | `~/.vibe/config.toml` | Global | User settings, `[[mcp_servers]]`, `[tools.<name>]` permissions, skills filters |
 | `.vibe/config.toml` (closest, walking up, not past `~`) | Project | Project overrides; loaded only in trusted folders |
+| `~/.vibe/config.d/*.toml` | Global | Optional split of a large user config; merged below `~/.vibe/config.toml` (v3.2.4 release notes) |
 | `~/.vibe/hooks.toml` | Global | User hooks |
 | `./.vibe/hooks.toml` | Project | Project hooks; loaded only in trusted folders |
 | `~/.vibe/trusted_folders.toml` | Global | Trusted directory list |
 | `~/.vibe/agents/*.toml`, `./.vibe/agents/*.toml` | Global / Project | Agent profiles |
+| `managed_config.toml`, `hooks.toml`, `hooks.d/*.toml` in the platform managed directory (MDM-deployed) | Machine | Read-only managed config and managed hooks (v3.2.4 release notes; exact directory not stated there) |
 | Admin config (fetched over HTTP, cached at `~/.vibe/managed_config_cache.json`) | Org / Workspace | Read-only settings that outrank all local files |
 
 `VIBE_HOME` relocates `~/.vibe/`. Precedence, highest first: admin config → active approval policy → active agent file → CLI flags and `/config` session changes → `VIBE_<KEY>` env vars → project `config.toml` → user `config.toml`. The admin page says admin config "is a distribution mechanism, not a security control."
@@ -110,7 +112,7 @@ Exit 0 with **empty stdout** ("Passthrough"). `decision` defaults to `"allow"`. 
 
 ### Trust and loading
 
-- **Paths and order:** for each event, hooks run `./.vibe/hooks.toml` → project plugins → `~/.vibe/hooks.toml` → user plugins (`ai.mistral.vibe/hooks.toml` inside a plugin, prefixed with the plugin name). On a `name` collision between project and user files, the **project entry wins**. Changes apply to new sessions. The first `pre_tool` deny skips the remaining `pre_tool` hooks. Subagents inherit the parent's hooks. ❓ No admin-managed hooks setting is documented.
+- **Paths and order:** for each event, hooks run `./.vibe/hooks.toml` → project plugins → `~/.vibe/hooks.toml` → user plugins (`ai.mistral.vibe/hooks.toml` inside a plugin, prefixed with the plugin name). On a `name` collision between project and user files, the **project entry wins**. Changes apply to new sessions. The first `pre_tool` deny skips the remaining `pre_tool` hooks. Subagents inherit the parent's hooks. ❓ The hooks and admin-config doc pages document no admin-managed hooks setting; the v3.2.4 release notes add MDM-managed `hooks.toml` / `hooks.d/*.toml` (see Config files).
 - **Trust gate:** folder trust. Project hooks load only when the working directory is in `~/.vibe/trusted_folders.toml`. Interactive sessions prompt (Trust folder / Trust full repo / Don't trust); programmatic mode never prompts, and `vibe --trust` trusts for one run. The trust dialog does not analyse the files.
 - **Other agents' hook files:** none. "Hooks in plugins written for Claude Code or Kimi Code don't run: Vibe reports them as not supported." The docs do not mention reading `.claude/settings.json`.
 - **Shell tool name:** payload `file_system.bash`; matcher accepts short `bash`. Background commands use **`process_start`**. To start a subagent, match `agents_spawn`. Matchers are fnmatch globs, or regex with `re:`, case-insensitive. On Windows the hook command runs in Git Bash when available, otherwise PowerShell.
@@ -188,6 +190,7 @@ TOML agent files in `~/.vibe/agents/` or `./.vibe/agents/`; filename is the agen
 | Safety, approvals, permissions (trusted folders, approval policies, headless denies, tool names) | https://docs.mistral.ai/vibe/code/safety-approvals-permissions | 2026-12-15 | [official] |
 | Admin config (precedence, `enable_mcp`, `disabled_tools`) | https://docs.mistral.ai/vibe/code/cli/admin-config | 2026-12-15 | [official] |
 | MCP servers | https://docs.mistral.ai/vibe/code/cli/mcp-servers | 2026-12-15 | [official] |
+| Release notes (v3.2.4: MDM-managed config/hooks, `config.d`) | https://github.com/mistralai/mistral-vibe/releases | 2026-12-17 | [official] |
 | Install | https://docs.mistral.ai/vibe/code/cli | 2026-12-15 | [official] |
 | Skills | https://docs.mistral.ai/vibe/code/cli/skills | 2026-12-15 | [official] |
 | Agents | https://docs.mistral.ai/vibe/code/cli/agents | 2026-12-15 | [official] |
