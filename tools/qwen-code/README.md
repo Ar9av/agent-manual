@@ -159,7 +159,7 @@ Event-specific fields are appended per event; when running inside a subagent, `a
 }
 ```
 
-For `PreToolUse`, `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`) and `permissionDecisionReason` are the documented control fields (required); `updatedInput` can rewrite the tool's parameters before execution. `"ask"` falls back to `"deny"` in headless (`-p`) runs and background subagents, and is treated as `"deny"` in ACP (IDE) sessions. Top-level `decision`/`reason` are "technically supported" but the doc names `hookSpecificOutput` as the official PreToolUse interface; use it.
+For `PreToolUse`, `hookSpecificOutput.permissionDecision` (`allow`/`deny`/`ask`) and `permissionDecisionReason` are the documented control fields (required); `updatedInput` can rewrite the tool's parameters before execution. `"ask"` falls back to `"deny"` in headless (`-p`) runs and background subagents; in ACP (IDE) sessions, the client is asked through its permission request. Top-level `decision`/`reason` are "technically supported" but the doc names `hookSpecificOutput` as the official PreToolUse interface; use it.
 
 ### Exit Code Behavior (command hooks)
 
@@ -291,9 +291,9 @@ Qwen Code advertises SubAgents and "Agent Teams" with dynamic workflows, plus an
 | GitHub repo metadata (license, fork status) | https://api.github.com/repos/QwenLM/qwen-code | 2026-07-23 | [official] |
 | package.json (npm name, version, Node engine) | https://raw.githubusercontent.com/QwenLM/qwen-code/main/package.json | 2026-07-23 | [official] |
 | LICENSE | https://raw.githubusercontent.com/QwenLM/qwen-code/main/LICENSE | 2026-07-23 | [official] |
-| Hooks feature docs | https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/ | 2026-07-23 | [official] |
+| Hooks feature docs | https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/ | 2026-12-21 | [official] |
 | Hooks doc (GitHub source, full event/type/exit-code detail) | https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/hooks.md | 2026-07-23 | [official] |
-| Hooks doc re-check: 23 events, per-event blocking, `onFailure: "block"`, fail-open default, timeout seconds (60/600/30, legacy ≥1000 = ms), project-hook approval, `ask`→deny in headless/ACP, `Bash` alias for `run_shell_command` | https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/features/hooks.md | 2026-12-15 | [official] |
+| Hooks doc re-check: 23 events, per-event blocking, `onFailure: "block"`, fail-open default, timeout seconds (60/600/30, legacy ≥1000 = ms), project-hook approval, `ask`→deny in headless, `Bash` alias for `run_shell_command` | https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/features/hooks.md | 2026-12-15 | [official] |
 | Settings/configuration reference | https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/ | 2026-07-23 | [official] |
 | Settings doc (GitHub source, context.fileName / precedence detail) | https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/configuration/settings.md | 2026-07-23 | [official] |
 | MCP feature docs (transports, config examples) | https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/ | 2026-07-23 | [official] |
