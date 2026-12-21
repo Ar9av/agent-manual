@@ -120,6 +120,7 @@ hooks:
       command: ~/.hermes/agent-hooks/validate-tool.sh
       timeout: 30                # Optional; seconds, default 60, max 300
       fail_closed: true          # Optional; pre_tool_call only: crash/timeout/bad JSON blocks
+      # async_rewake: true   # background hook; wakes the session on exit 2 (default false; not combinable with fail_closed)
   post_tool_call:
     - command: ~/.hermes/agent-hooks/audit.sh
   on_session_start:
@@ -130,7 +131,7 @@ hooks_auto_accept: false         # Skip consent prompts when true
 **Wire protocol:**
 - **stdin:** `{"hook_event_name", "tool_name", "tool_input", "session_id", "cwd", "profile", "extra"}` (`tool_name`/`tool_input` are `null` for non-tool events). The shell tool is `terminal`.
 - **stdout:** block a `pre_tool_call` with `{"decision": "block", "reason": "..."}` or `{"action": "block", "message": "..."}`; rewrite args with `{"action": "modify", "args": ...}` or `{"decision": "modify", "tool_input": ...}`; escalate with `{"action": "approve", ...}`; `{"context": "..."}` on `pre_llm_call`; `{}` for no opinion.
-- **Exit codes:** exit 2 blocks a `pre_tool_call` even without block JSON (message from stdout `reason`/`message`, then the first 400 chars of stderr). On other events exit 2 is only a warning. Other non-zero exits do not block.
+- **Exit codes:** exit 2 blocks a `pre_tool_call` even without block JSON (message from stdout `reason`/`message`, then the first 400 chars of stderr). On other events exit 2 is only a warning, except for an `async_rewake` hook, where exit 2 wakes the session. Other non-zero exits do not block.
 - **Failure behavior:** by default a spawn error, crash, timeout, non-zero exit or invalid JSON logs a warning and the call **proceeds** (fail-open). `fail_closed: true` (or `failClosed`) on `pre_tool_call` makes those failures block; it is ignored with a warning on other events.
 
 ### Hook Security / Approval Model
@@ -139,7 +140,7 @@ hooks_auto_accept: false         # Skip consent prompts when true
 - Trust persisted to `~/.hermes/shell-hooks-allowlist.json`, matched on the exact command string (not a hash of the script).
 - **Script edits do NOT automatically trigger re-approval.** Use `hermes hooks doctor` to detect mtime drift and `hermes hooks revoke` to reset consent.
 - Only a foreground `hermes chat` (or `hermes rl`) prompts. The gateway, cron, `hermes mcp-serve`, `hermes acp` and CI never prompt, so hooks there need a bypass or an allowlist entry.
-- Default timeout: 60 seconds. Maximum: 300 seconds (values above 300 are clamped with a warning). Failures are logged and fail open unless `fail_closed` is set; they never crash the agent.
+- Default timeout: 60 seconds. Maximum: 300 seconds (values above 300 are clamped with a warning; `async_rewake` hooks default to 3600 and cap at 86400). Failures are logged and fail open unless `fail_closed` is set; they never crash the agent.
 
 **Bypassing consent prompts:**
 1. `hermes --accept-hooks chat` — CLI flag
@@ -216,7 +217,7 @@ Place `AGENTS.md` at repo root for persistent natural-language instructions that
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Installation | https://hermes-agent.nousresearch.com/docs/getting-started/installation | 2026-07-23 | [official] |
-| Event hooks (plugin catalog, 11 gateway events, shell-hook wire protocol, exit 2, fail-open + `fail_closed`, consent by command string, `terminal` matcher) | https://hermesagent.com/docs/user-guide/features/hooks (301 from `hermes-agent.nousresearch.com/docs/user-guide/features/hooks`) | 2026-12-15 | [official] |
+| Event hooks (plugin catalog, 11 gateway events, shell-hook wire protocol, exit 2, fail-open + `fail_closed`, consent by command string, `terminal` matcher) | https://hermesagent.com/docs/user-guide/features/hooks (301 from `hermes-agent.nousresearch.com/docs/user-guide/features/hooks`) | 2026-12-20 | [official] |
 | Built-in tools reference (`terminal`, `process_manage`, `read_file`, `write_file`, `patch`, `search_files`) | https://hermesagent.com/docs/reference/tools-reference | 2026-12-15 | [official] |
 | Tools & toolsets (`web_search`, `web_extract`) | https://hermesagent.com/docs/user-guide/features/tools | 2026-12-15 | [official] |
 | CLI commands reference | https://hermes-agent.nousresearch.com/docs/reference/cli-commands | 2026-07-23 | [official] |

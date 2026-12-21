@@ -100,12 +100,13 @@ Paseo's hook system lives in **TypeScript plugins**, not in a config-file matche
 
 > **API changed (re-checked 2026-12-15).** Paseo 0.14+ registers hooks with `server.addHook(name, asyncHandler)`, which accepts **only the new names** below. `server.on` / `server.before` and the v0.8 names in the next two tables are deprecated, for removal after 2027-04-30. Set `requirements.paseo` in `paseo-plugin.json` to the release you build against.
 
-### Current hooks — `server.addHook(name, handler)` (16: 7 waiting, 9 notification)
+### Current hooks — `server.addHook(name, handler)` (17: 8 waiting, 9 notification)
 
 | Hook | Kind | Payload | Can change / block | Old name |
 |------|------|---------|--------------------|----------|
 | `workspace.create.before` | Waiting | `{ request }` | Entire request; throw to fail | `workspace.create` (before) |
 | `workspace.create.after` | Notification | `{ workspace }` | ❌ | `workspace.created` |
+| `workspace.archive.before` | Waiting | `{ workspace }` | Nothing; return `{ warnings }` to block a non-forced archive (a failure becomes a warning, not a failed archive) | — |
 | `workspace.archive.after` | Notification | `{ workspace }` | ❌ | `workspace.archived` |
 | `worktree.create.before` | Waiting | `{ request }` | Creation options and destination | — |
 | `worktree.create.after` | Waiting | `{ worktree }` | Files in the worktree; throw aborts and removes it | — |
@@ -148,7 +149,7 @@ Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo s
 | `agent.session_open` | `agentId`, `workspaceId`, `provider`, `cwd`, `reason`, `purpose`, `env` | `env` only | ✅ (throw) |
 | `workspace.create` | `source`, optional `title`, `firstAgentContext` | Entire request | ✅ (throw) |
 
-Eleven hooks total in v0.8 (16 under `addHook`). Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values. Under `addHook`, `env` accumulates across plugins; `tools` and `mcpServers` accumulate only within one plugin, and a name collision fails the session open.
+Eleven hooks total in v0.8 (17 under `addHook`). Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values. Under `addHook`, `env` accumulates across plugins; `tools` and `mcpServers` accumulate only within one plugin, and a name collision fails the session open.
 
 ### Ordering
 
@@ -350,7 +351,7 @@ Plugins get a pre-connected instance of the same SDK as `context.paseo`.
 | Docs home | https://paseo.sh/docs | [official] |
 | Configuration | https://paseo.sh/docs/configuration | [official] |
 | Plugin reference (hooks) | https://paseo.sh/docs/plugins/v0.8 | [official] |
-| Plugin hooks reference, `addHook` (16 hooks, rename table, failure rules, 30 s timeout), fetched 2026-12-15 | https://paseo.sh/docs/plugins/hooks | [official] |
+| Plugin hooks reference, `addHook` (17 hooks, rename table, failure rules, 30 s timeout), fetched 2026-12-20 | https://paseo.sh/docs/plugins/hooks (now redirects to https://paseo.sh/docs/reference/plugins) | [official] |
 | Plugin quickstart (`pluginsEnabled`, `paseo-plugin.json`), fetched 2026-12-15 | https://paseo.sh/docs/plugins | [official] |
 | MCP tool reference | https://paseo.sh/docs/mcp | [official] |
 | Orchestration skills | https://paseo.sh/docs/skills | [official] |
