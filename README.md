@@ -59,7 +59,7 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | [Muse Code](tools/muse-code/) | Meta (Meta Superintelligence Labs) | JSON | ✅ Full (17 events) | ✅ | [dev.meta.ai/docs/muse-code](https://dev.meta.ai/docs/muse-code) |
 | [DeepSeek Harness](tools/deepseek-harness/) | DeepSeek | YAML (Cordis patches) | ⚠️ Via bridge plugin only (7 of ~30 Claude Code events) | ✅ | [deepseek.com/harness](https://deepseek.com/harness/en/) |
 | [jcode](tools/jcode/) | Solo Systems | TOML | ✅ Full (8 events) | ✅ | [jcode.sh/docs](https://jcode.sh/docs) |
-| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (17 hooks via `server.addHook`; agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
+| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (23 hooks via `server.addHook`; agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
 | [QM](tools/qm/) | Y Combinator (yc-software) | JSONC + env (self-hosted) | ❌ Not shipped (security postures instead) | ✅ (admin-gated) | [qm.ycombinator.com](https://qm.ycombinator.com) |
 | [Codewhale](tools/codewhale/) | Hmbown (community) | TOML | ✅ Full (16 events; `exec --hooks` for headless) | ✅ | [github.com/codewhale-hq/Codewhale](https://github.com/codewhale-hq/Codewhale) |
 | [Reasonix](tools/reasonix/) ⛔ discontinued 2026-11-12 | ESEngine (community) | TOML + JSON (hooks) | ✅ Full (14 events) | ✅ | [reasonix.io](http://reasonix.io/) |

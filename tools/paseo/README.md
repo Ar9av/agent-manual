@@ -100,7 +100,7 @@ Paseo's hook system lives in **TypeScript plugins**, not in a config-file matche
 
 > **API changed (re-checked 2026-12-15).** Paseo 0.14+ registers hooks with `server.addHook(name, asyncHandler)`, which accepts **only the new names** below. `server.on` / `server.before` and the v0.8 names in the next two tables are deprecated, for removal after 2027-04-30. Set `requirements.paseo` in `paseo-plugin.json` to the release you build against.
 
-### Current hooks — `server.addHook(name, handler)` (17: 8 waiting, 9 notification)
+### Current hooks — `server.addHook(name, handler)` (23: 8 waiting, 15 notification)
 
 | Hook | Kind | Payload | Can change / block | Old name |
 |------|------|---------|--------------------|----------|
@@ -121,6 +121,12 @@ Paseo's hook system lives in **TypeScript plugins**, not in a config-file matche
 | `agent.permission.after` | Notification | `{ agent, requestId, resolution }` | ❌ | `agent.permission_resolved` |
 | `terminal.create.before` | Waiting | `{ request }` | `env`, `wrap`; throw refuses the terminal | — |
 | `command.run.before` | Waiting | `{ request }` | `env`, `wrap`; throw stops setup/teardown | — |
+| `access.admit.after` | Notification | `{ outcome, authMethod, … }` (`admitted` or `rejected`) | ❌ | — |
+| `access.session.close.after` | Notification | `{ sessionId, reason }` | ❌ | — |
+| `access.account.change.after` | Notification | `{ action, accountId, … }` | ❌ | — |
+| `access.invitation.change.after` | Notification | `{ action, invitationId, targetAccountId }` | ❌ | — |
+| `access.policy.change.after` | Notification | `{ previousMode, mode, … }` | ❌ | — |
+| `access.denied.after` | Notification | `{ operation, requirement, reason }` | ❌ | — |
 
 Paseo does **not** wait for notification hooks. `terminal.create.before` and `command.run.before` gate Paseo's own terminals and workspace scripts, not the launched agent's `Bash` tool calls. Plugin-defined tools attached in `agent.open.before` run in the plugin process with a 10-minute ceiling, separate from the 30 s hook timeout.
 
@@ -149,7 +155,7 @@ Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo s
 | `agent.session_open` | `agentId`, `workspaceId`, `provider`, `cwd`, `reason`, `purpose`, `env` | `env` only | ✅ (throw) |
 | `workspace.create` | `source`, optional `title`, `firstAgentContext` | Entire request | ✅ (throw) |
 
-Eleven hooks total in v0.8 (17 under `addHook`). Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values. Under `addHook`, `env` accumulates across plugins; `tools` and `mcpServers` accumulate only within one plugin, and a name collision fails the session open.
+Eleven hooks total in v0.8 (23 under `addHook`). Return a modified request to change it, `undefined` to leave it alone. There is **no deep merge** — later callbacks overwrite earlier values. Under `addHook`, `env` accumulates across plugins; `tools` and `mcpServers` accumulate only within one plugin, and a name collision fails the session open.
 
 ### Ordering
 
@@ -351,7 +357,7 @@ Plugins get a pre-connected instance of the same SDK as `context.paseo`.
 | Docs home | https://paseo.sh/docs | [official] |
 | Configuration | https://paseo.sh/docs/configuration | [official] |
 | Plugin reference (hooks) | https://paseo.sh/docs/plugins/v0.8 | [official] |
-| Plugin hooks reference, `addHook` (17 hooks, rename table, failure rules, 30 s timeout), fetched 2026-12-20 | https://paseo.sh/docs/plugins/hooks (now redirects to https://paseo.sh/docs/reference/plugins) | [official] |
+| Plugin hooks reference, `addHook` (23 hooks, rename table, failure rules, 30 s timeout), fetched 2026-12-21 | https://paseo.sh/docs/plugins/hooks (now redirects to https://paseo.sh/docs/reference/plugins) | [official] |
 | Plugin quickstart (`pluginsEnabled`, `paseo-plugin.json`), fetched 2026-12-15 | https://paseo.sh/docs/plugins | [official] |
 | MCP tool reference | https://paseo.sh/docs/mcp | [official] |
 | Orchestration skills | https://paseo.sh/docs/skills | [official] |
