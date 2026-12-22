@@ -559,7 +559,7 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 ## Hermes Agent
 
 **Vendor:** NousResearch | **Config format:** YAML | **Instruction file:** `HERMES.md` / `.hermes.md`
-**Sources:** https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks [official] · https://hermes-agent.nousresearch.com/docs/reference/tools-reference [official] · https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/hooks.md [github]
+**Sources:** https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks [official] · https://hermes-agent.nousresearch.com/docs/reference/tools-reference [official] · https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/hooks.md [github]
 
 ### Config Files
 | File | Scope |

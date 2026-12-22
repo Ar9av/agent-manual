@@ -207,8 +207,8 @@ Agent profiles (`agent.profiles`) choose which built-in and MCP tools a thread c
 | Agent panel | https://zed.dev/docs/ai/agent-panel | 2026-12-15 | [official] |
 | Installation | https://zed.dev/docs/installation | 2026-12-15 | [official] |
 | Permission precedence, fail-closed paths | https://github.com/zed-industries/zed/blob/1d956f3/crates/agent/src/tool_permissions.rs | 2026-12-15 | [github] |
-| Project settings parsed as `ProjectSettingsContent` | https://github.com/zed-industries/zed/blob/1d956f3/crates/settings/src/settings_store.rs | 2026-12-15 | [github] |
-| `ProjectSettingsContent` fields (no `agent`) | https://github.com/zed-industries/zed/blob/1d956f3/crates/settings_content/src/project.rs | 2026-12-15 | [github] |
+| Project settings parsed as `ProjectSettingsContent` | https://github.com/zed-industries/zed/blob/main/crates/settings/src/settings_store.rs | 2026-12-22 | [github] |
+| `ProjectSettingsContent` fields (no `agent`) | https://github.com/zed-industries/zed/blob/main/crates/settings_content/src/project.rs | 2026-12-22 | [github] |
 | `agent` key on user `SettingsContent` | https://github.com/zed-industries/zed/blob/1d956f3/crates/settings_content/src/settings_content.rs | 2026-12-15 | [github] |
 | Hooks feature request | https://github.com/zed-industries/zed/discussions/57943 | 2026-12-15 | [community] |
 | Live probe | none | — | — |

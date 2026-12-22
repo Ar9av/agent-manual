@@ -222,7 +222,7 @@ Place `AGENTS.md` at repo root for persistent natural-language instructions that
 | Tools & toolsets (`web_search`, `web_extract`) | https://hermesagent.com/docs/user-guide/features/tools | 2026-12-15 | [official] |
 | CLI commands reference | https://hermes-agent.nousresearch.com/docs/reference/cli-commands | 2026-07-23 | [official] |
 | Configuration | https://hermes-agent.nousresearch.com/docs/user-guide/configuration | 2026-07-23 | [official] |
-| Hooks (GitHub source) | https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/hooks.md | — | [github] |
+| Hooks (GitHub source) | https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/hooks.md | — | [github] |
 | CLI config example | https://github.com/NousResearch/hermes-agent/blob/main/cli-config.yaml.example | — | [github] |
 | AGENTS.md | https://github.com/NousResearch/hermes-agent/blob/main/AGENTS.md | — | [github] |
 | GitHub repo | https://github.com/NousResearch/hermes-agent | — | [github] |
