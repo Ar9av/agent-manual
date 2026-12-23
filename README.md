@@ -35,10 +35,10 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full (20 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
 | [Grok Build Desktop (formerly Cursor)](tools/cursor/) 🔁 | Grok Build (formerly Cursor / Anysphere) | JSON | ✅ Full (21 events) | ✅ | [docs.grok.com/build/agents-window/hooks](https://docs.grok.com/build/agents-window/hooks) (redirected from cursor.com/docs/hooks) |
 | [Hermes](tools/hermes/) | NousResearch | YAML | ✅ Full (shell hooks + ~50 plugin events; plugin `pre_tool_call` fails closed) | ✅ | [hermesagent.com](https://hermesagent.com/) |
-| [Devin CLI + Devin Desktop (ex-Windsurf)](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (10 events) | ✅ | [cli.devin.ai/docs/extensibility/hooks](https://cli.devin.ai/docs/extensibility/hooks/overview) |
+| [Devin CLI + Devin Desktop (ex-Windsurf)](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (10 events) | ✅ | [docs.devin.ai/cli/extensibility/hooks](https://docs.devin.ai/cli/extensibility/hooks/overview) |
 | [Pi Coding Agent](tools/pi-agent/) | earendil-works | JSON + YAML | ✅ Full (7 events) | ✅ | [pi.dev](https://pi.dev) |
 | [OpenCode](tools/opencode/) | OpenCode.ai | JSON | ✅ Via plugins | ✅ | [opencode.ai/docs](https://opencode.ai/docs) |
-| [OpenClaw](tools/openclaw/) | OpenClaw | YAML | ✅ Full (43 hooks via Plugin SDK; `before_tool_call` fails closed) | ✅ | [docs.openclaw.ai](https://docs.openclaw.ai) |
+| [OpenClaw](tools/openclaw/) | OpenClaw | JSON5 | ✅ Full (43 hooks via Plugin SDK; `before_tool_call` fails closed) | ✅ | [docs.openclaw.ai](https://docs.openclaw.ai) |
 | [Trae](tools/trae/) | ByteDance | JSON (`.trae/hooks.json`) + Markdown rules | ✅ Full (6 events) | ✅ | [docs.trae.ai](https://docs.trae.ai) |
 | [Trae CN](tools/trae-cn/) | ByteDance | Markdown rules | ❓ Trae hooks; CN availability unconfirmed | ✅ | [docs.trae.ai](https://docs.trae.ai) |
 | [Aider](tools/aider/) 💤 | Aider-AI | YAML | ❌ Not shipped | ❌ | [aider.chat/docs](https://aider.chat/docs/) |
@@ -52,21 +52,21 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | [Auggie CLI](tools/auggie/) | Augment Code | JSON | ✅ Full (7 events) | ✅ | [docs.augmentcode.com](https://docs.augmentcode.com/cli/overview) |
 | [Qwen Code](tools/qwen-code/) | Alibaba (QwenLM) | JSON | ✅ Full (23 events) | ✅ | [qwenlm.github.io/qwen-code-docs](https://qwenlm.github.io/qwen-code-docs/en/users/overview) |
 | [Warp (Agent Mode)](tools/warp/) | Warp | JSON/Markdown | ❌ Not shipped (permissions/rules instead) | ✅ | [docs.warp.dev](https://docs.warp.dev/) |
-| [Cline](tools/cline/) | Cline Bot Inc. | JSON + Markdown rules | ✅ Full (8 events, Unix-only) | ✅ | [docs.cline.bot](https://docs.cline.bot) |
+| [Cline](tools/cline/) | Cline Bot Inc. | JSON + Markdown rules | ✅ Full (10 hook files, not all wired in every host; docs say Unix-only) | ✅ | [docs.cline.bot](https://docs.cline.bot) |
 | [Kilo Code](tools/kilo-code/) | Kilo-Org | JSONC | ⚠️ Experimental plugin hooks only (no shell hooks) | ✅ | [kilo.ai/docs](https://kilo.ai/docs) |
 | [Junie](tools/junie/) | JetBrains s.r.o. | JSON | ✅ Full (9 events; fail-open unless `blockOnError`) | ✅ | [junie.jetbrains.com/docs](https://junie.jetbrains.com/docs/) |
 | [Grok Build](tools/grok-build/) | xAI | TOML | ✅ Full (14 events; fail-open unless `failClosed`) | ✅ | [docs.grok.com/build](https://docs.grok.com/build/features/hooks) |
 | [Muse Code](tools/muse-code/) | Meta (Meta Superintelligence Labs) | JSON | ✅ Full (17 events) | ✅ | [dev.meta.ai/docs/muse-code](https://dev.meta.ai/docs/muse-code) |
 | [DeepSeek Harness](tools/deepseek-harness/) | DeepSeek | YAML (Cordis patches) | ⚠️ Via bridge plugin only (7 of ~30 Claude Code events) | ✅ | [deepseek.com/harness](https://deepseek.com/harness/en/) |
 | [jcode](tools/jcode/) | Solo Systems | TOML | ✅ Full (8 events) | ✅ | [jcode.sh/docs](https://jcode.sh/docs) |
-| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (23 hooks via `server.addHook`; agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
+| [Paseo](tools/paseo/) | Paseo (getpaseo) | JSON | ✅ Full (23 documented hooks via `server.addHook`, 27 on unreleased `main`; agent-lifecycle, not per-tool) | ✅ (server + injector) | [paseo.sh/docs](https://paseo.sh/docs) |
 | [QM](tools/qm/) | Y Combinator (yc-software) | JSONC + env (self-hosted) | ❌ Not shipped (security postures instead) | ✅ (admin-gated) | [qm.ycombinator.com](https://qm.ycombinator.com) |
-| [Codewhale](tools/codewhale/) | Hmbown (community) | TOML | ✅ Full (16 events; `exec --hooks` for headless) | ✅ | [github.com/codewhale-hq/Codewhale](https://github.com/codewhale-hq/Codewhale) |
+| [Codewhale](tools/codewhale/) | codewhale-hq (community, ex-Hmbown) | TOML | ✅ Full (16 events; `exec --hooks` for headless) | ✅ | [github.com/codewhale-hq/Codewhale](https://github.com/codewhale-hq/Codewhale) |
 | [Reasonix](tools/reasonix/) ⛔ discontinued 2026-11-12 | ESEngine (community) | TOML + JSON (hooks) | ✅ Full (14 events) | ✅ | [reasonix.io](http://reasonix.io/) |
 | [oh-my-pi](tools/oh-my-pi/) | can1357 (community) | YAML | ✅ Via TS/JS extension modules (26 events; a throwing `tool_call` handler blocks) | ✅ | [omp.sh](https://omp.sh) |
 | [MiMo Code](tools/mimo-code/) | Xiaomi | npm plugins | ❓ OpenCode-style plugin hooks in source, undocumented | ✅ (OAuth-capable) | [mimo.xiaomi.com/mimocode](https://mimo.xiaomi.com/mimocode) |
 | [Prime Agent](tools/prime-agent/) | Prime Intellect | ❓ (packages) | ❌ Not shipped (capability packages instead) | ✅ | [github.com/PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
-| [Tau](tools/tau/) | Hugging Face | TOML | ✅ In-process Python hooks (`tool_call`, `block=True`) | ❓ | [twotimespi.dev](http://twotimespi.dev/) |
+| [Tau](tools/tau/) | Hugging Face | TOML | ✅ In-process Python hooks (`tool_call`, `block=True`) | ❌ | [twotimespi.dev](http://twotimespi.dev/) |
 | [Azure SRE Agent](tools/azure-sre-agent/) | Microsoft | YAML (portal / REST v2) | ⚠️ 2 events, no pre-tool hook (PostToolUse runs after the command) | ❓ | [learn.microsoft.com/azure/sre-agent](https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks) |
 | [Mistral Vibe](tools/mistral-vibe/) | Mistral AI | TOML | ✅ Full (9 events; flat `decision`, exit 2 not a deny, `strict` fail-closed) | ✅ | [docs.mistral.ai](https://docs.mistral.ai/vibe/code/cli/hooks) |
 | [CodeBuddy Code](tools/codebuddy-code/) | Tencent | JSON | ✅ Full (26 events, Beta) | ✅ | [codebuddy.ai/docs](https://www.codebuddy.ai/docs/cli/hooks) |
@@ -93,6 +93,8 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | What are all of Agent Y's hooks/tools/config? | [`_shared/agent-tools-hooks-config.md`](_shared/agent-tools-hooks-config.md) |
 | What is PreToolUse called in each tool? | [`_shared/hook-event-comparison.md`](_shared/hook-event-comparison.md) |
 | Where does Tool Y store its config and skills? | [`_shared/config-file-locations.md`](_shared/config-file-locations.md) |
+| Where does Tool Y configure MCP servers? | [`_shared/mcp-support.md`](_shared/mcp-support.md) |
+| Can I switch off the built-in tools and use MCP tools instead? | [`_shared/mcp-tool-substitution.md`](_shared/mcp-tool-substitution.md) |
 | Which pages still rely on community or inferred sources? | [`_shared/source-audit.md`](_shared/source-audit.md) |
 | How do I write one hook that blocks correctly in every agent? | [`hook-engineering/`](hook-engineering/) |
 | How do agent-specific tool names (`Bash` vs `run_shell_command` vs `execute_bash`...) map to a common taxonomy? | [`_shared/tool-normalization-map.md`](_shared/tool-normalization-map.md) |
@@ -138,6 +140,9 @@ These are tracked separately from the coding-agent matrices because they are dev
 │   ├── source-audit.md               # Source coverage audit and unresolved gaps
 │   ├── hook-event-comparison.md      # Cross-agent hook event name lookup
 │   ├── mcp-support.md                # MCP client capabilities & transport settings
+│   ├── mcp-tool-substitution.md      # Replacing built-ins with MCP tools: trust gates, disablement, headless behaviour
+│   ├── tool-normalization-map.md     # Native tool names mapped to a common taxonomy
+│   ├── token-cost-accounting.md      # Session cost and token reporting per tool
 │   ├── cloud-agent-environments.md   # Hosted platforms: boot scripts + which hook config the cloud agent loads
 │   └── config-file-locations.md      # Global/local paths & git-ignored overrides
 └── _templates/
@@ -153,17 +158,17 @@ How the same lifecycle moment is named across tools:
 | Lifecycle moment | Claude Code | Codex | Gemini CLI | GitHub Copilot | Kimi Code | Factory Droid | Cursor | Devin CLI | Pi Agent | Cline | Junie | Grok Build | jcode | Muse Code |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Before any tool | `PreToolUse` | `PreToolUse` | `BeforeTool` | `preToolUse` | `PreToolUse` | `PreToolUse` | `preToolUse` | `PreToolUse` | `tool.before.*` | `PreToolUse` | `PreToolUse` | `PreToolUse` | `pre_tool` | `PreToolUse` |
-| After any tool | `PostToolUse` | `PostToolUse` | `AfterTool` | `postToolUse` | `PostToolUse` | `PostToolUse` | `postToolUse` | `PostToolUse` | `tool.after.*` | `PostToolUse` | — | `PostToolUse` | `post_tool` | `PostToolUse` |
-| After tool fails | `PostToolUseFailure` | — | — | `postToolUseFailure` | `PostToolUseFailure` | — | `postToolUseFailure` | — | — | — | — | `PostToolUseFailure` | — | — |
+| After any tool | `PostToolUse` | `PostToolUse` | `AfterTool` | `postToolUse` | `PostToolUse` | `PostToolUse` | `postToolUse` | `PostToolUse` | `tool.after.*` | `PostToolUse` | `PostToolUse` | `PostToolUse` | `post_tool` | `PostToolUse` |
+| After tool fails | `PostToolUseFailure` | — | — | `postToolUseFailure` | `PostToolUseFailure` | — | `postToolUseFailure` | — | — | — | — | `PostToolUseFailure` | — | `PostToolUseFailure` |
 | Prompt submitted | `UserPromptSubmit` | `UserPromptSubmit` | `BeforeAgent` | `userPromptSubmitted` | `UserPromptSubmit` | `UserPromptSubmit` | `beforeSubmitPrompt` | `UserPromptSubmit` | — | `UserPromptSubmit` | `UserPromptSubmit` | `UserPromptSubmit` | — | `UserPromptSubmit` |
 | Agent turn ends | `Stop` | `Stop` | `AfterAgent` | `agentStop` | `Stop` | `Stop` | `stop` | `Stop` | — | — | `Stop` | `Stop` | `turn_end` | `Stop` |
 | Subagent starts | `SubagentStart` | `SubagentStart` | — | `subagentStart` | `SubagentStart` | — | `subagentStart` | — | — | — | — | `SubagentStart` | — | `SubagentStart` |
 | Session starts | `SessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `session.created` | — | `SessionStart` | `SessionStart` | `session_start` | `SessionStart` |
-| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | — | — | — | `SessionEnd` | `SessionEnd` | `session_end` | — |
-| Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | — | — | `PreCompact` ❓ | — | `PreCompact` | — | `PreCompact` |
+| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `session.deleted` | `SessionShutdown` (CLI/SDK) | `SessionEnd` | `SessionEnd` | `session_end` | `SessionEnd` |
+| Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | `PreCompact` | — | — (`PreCompact` not wired) | — | `PreCompact` | — | `PreCompact` |
 | Permission request | `PermissionRequest` | `PermissionRequest` | — | `permissionRequest` | `PermissionRequest` | — | — | `PermissionRequest` | — | — | `PermissionRequest` | `PermissionDenied` | — | `PermissionRequest` |
 | LLM call | — | `PreModelRequest` / `PostModelRequest` | `BeforeModel` / `AfterModel` | — | — | — | — | — | — | — | — | — | — | `PreLLMCall` / `PostLLMCall` |
-| Notification | `Notification` | — | `Notification` | `notification` | `Notification` | `Notification` | — | — | — | — | — | `Notification` | — | — |
+| Notification | `Notification` | — | `Notification` | `notification` | `Notification` | `Notification` | — | — | — | — | — | `Notification` | — | `Notification` |
 
 ---
 

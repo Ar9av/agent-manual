@@ -52,13 +52,12 @@ Overridable via `PRIME_AGENT_DOWNLOAD_BASE_URL`, `PRIME_AGENT_RELEASE_CHANNEL`
 
 | File | Scope | Purpose |
 |------|-------|---------|
-| ❓ (path not surfaced) | Global | User MCP servers persist across runs once added with `prime-agent mcp add` — live-confirmed by `mcp list` — but no config directory was created by a headless `-p` run alone |
+| `~/.prime/agent/settings.json` | Global | Settings, with MCP servers under `mcpServers`; `PRIME_AGENT_CODING_AGENT_DIR` relocates the folder (source, 2026-12-22) |
 | `AGENTS.md` / `CLAUDE.md` | Project | Instruction files (disable with `-nc`) |
 
 `prime-agent config` manages package resources; `--session-dir <dir>` relocates
-sessions. ❓ The on-disk config layout is undocumented in the README and was not
-materialized by a non-interactive run — a first interactive `/login` likely
-creates it.
+sessions. A headless `-p`
+run of 0.9.4 did not create the config folder.
 
 ## Instruction File
 
@@ -79,7 +78,8 @@ prime-agent package <install|remove|list|update>
 Per-run loading: `-e/--extension <source>` (repeatable), `-ne` to disable
 extension discovery, `--skill <path>` (repeatable), `-ns` to disable skill
 discovery, `--prompt-template <path>`, `-np`, `--theme <path>`, `--no-themes`.
-❓ These flags are from the 0.9.x build; not re-checked against the Rust rewrite.
+⚠️ `-e` and `-ne` are 0.9.x flags: the current Rust CLI does not parse them. The
+skill, prompt-template and theme flags are still there (source, 2026-12-22).
 
 Re-checked 2026-12-15: the current repo (Rust rewrite) has no hook
 configuration or hook events; the only "hooks" file is an internal OpenAI
@@ -105,7 +105,8 @@ must be parsed to know whether it writes a file, spawns a subagent (`rlm(...)`),
 or shells out. Tool-name-based allowlisting is effectively inert here.
 
 `-t/--tools <list>` allowlists tool names, `-nt` disables all tools, `-nbt`
-disables built-in tools by default.
+disables built-in tools by default. ⚠️ These are 0.9.x flags; the current Rust
+CLI parses none of the three (source, 2026-12-22).
 
 ## MCP Support
 

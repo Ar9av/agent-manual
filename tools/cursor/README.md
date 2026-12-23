@@ -230,7 +230,7 @@ Cursor loads MCP servers from two locations:
 }
 ```
 
-- Go to **Settings → Features → Model Context Protocol** to toggle individual tools on/off.
+- Open **Customize** to install, enable and disable servers.
 - Agent scans enabled servers and loads their tools automatically.
 
 ## Agent Mode
@@ -245,7 +245,7 @@ Cursor loads MCP servers from two locations:
 - Globs in MDC frontmatter are bare strings (not JSON arrays); multiple patterns are comma-separated.
 - `failClosed: true` on a hook makes errors block rather than proceed.
 - `stop` / `subagentStop` can return `followup_message` in stdout JSON to continue the agent loop.
-- Cursor Settings → Features → Model Context Protocol provides a GUI for MCP server management.
+- The **Customize** page provides a GUI for MCP server management.
 
 ## Sources
 

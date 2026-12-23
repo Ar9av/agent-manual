@@ -2,16 +2,16 @@
 
 > Provider-neutral Rust terminal coding agent with a shell hook system (full in the TUI; partial in `exec --hooks` and Runtime API threads), fleets, workflows, and a cloud dispatch path.
 
-**Vendor:** Hmbown (community, independently maintained) | **License:** MIT | **Runtime:** Rust (single checksummed binary)
+**Vendor:** codewhale-hq (community, independently maintained; formerly Hmbown) | **License:** MIT | **Runtime:** Rust (single checksummed binary)
 
 ## Links
 
 - Docs / site: https://codewhale.net/
-- Hooks: https://github.com/Hmbown/Codewhale/blob/HEAD/docs/HOOKS.md
-- MCP: https://github.com/Hmbown/Codewhale/blob/HEAD/docs/MCP.md
-- Configuration: https://github.com/Hmbown/Codewhale/blob/HEAD/docs/CONFIGURATION.md
-- Providers / local models: https://github.com/Hmbown/Codewhale/blob/HEAD/docs/PROVIDERS.md
-- GitHub: https://github.com/Hmbown/Codewhale
+- Hooks: https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/HOOKS.md
+- MCP: https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/MCP.md
+- Configuration: https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/CONFIGURATION.md
+- Providers / local models: https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/PROVIDERS.md
+- GitHub: https://github.com/codewhale-hq/Codewhale
 
 ---
 
@@ -288,8 +288,8 @@ codewhale --model gpt-4.1-mini exec --auto "<task>"
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks (16 events, scope incl. `exec --hooks`, `tool_call_before` contract, `continue_on_error`, timeouts, root-agent-only gating) | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/HOOKS.md | 2026-12-15 | [official] |
-| MCP | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/MCP.md | — | [official] |
-| Configuration | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/CONFIGURATION.md | — | [official] |
-| Providers | https://github.com/Hmbown/Codewhale/blob/HEAD/docs/PROVIDERS.md | — | [official] |
-| GitHub repo | https://github.com/Hmbown/Codewhale | — | [official] |
+| Hooks (16 events, scope incl. `exec --hooks`, `tool_call_before` contract, `continue_on_error`, timeouts, root-agent-only gating) | https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/HOOKS.md | 2026-12-15 | [official] |
+| MCP | https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/MCP.md | — | [official] |
+| Configuration | https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/CONFIGURATION.md | — | [official] |
+| Providers | https://github.com/codewhale-hq/Codewhale/blob/HEAD/docs/PROVIDERS.md | — | [official] |
+| GitHub repo | https://github.com/codewhale-hq/Codewhale | — | [official] |

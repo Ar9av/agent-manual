@@ -115,7 +115,7 @@ hooks:
 | `session.idle` | Agent turn finishes with no pending messages | ❌ |
 | `session.deleted` | Session end / shutdown | ❌ |
 
-Bash actions receive hook context as JSON on stdin and injected `PI_*` env vars (e.g. `PI_PROJECT_DIR`, `PI_SESSION_ID`). ❓ The README doesn't say what other non-zero exits or a timeout do, so don't rely on a crash to block.
+Bash actions receive hook context as JSON on stdin and injected `PI_*` env vars (e.g. `PI_PROJECT_DIR`, `PI_SESSION_ID`). A bash action that times out (60 s) lets the call run (Prismor survey), and ❓ the README doesn't say what other non-zero exits do, so don't rely on a crash to block.
 
 > **Windows:** Pi has a separate `powershell` built-in tool. A `tool.before.bash` (or `toolName === "bash"`) guard does not see PowerShell calls.
 
@@ -158,7 +158,7 @@ export default function (pi: ExtensionAPI) {
 }
 ```
 
-An extension default-exports a factory that receives `ExtensionAPI`; a top-level `pi.on(...)` outside a factory is not the documented shape. `tool_call` blocks with `{ block: true, reason?, terminate? }`; `event.input` is mutable and later handlers see the change. ❓ The docs don't say whether a **throwing** `tool_call` handler blocks or lets the call run; they only tell gate authors to "fail closed" themselves, so catch your own errors and return `{ block: true }`. (oh-my-pi documents fail-closed for its own runner; don't assume Pi matches.)
+An extension default-exports a factory that receives `ExtensionAPI`; a top-level `pi.on(...)` outside a factory is not the documented shape. `tool_call` blocks with `{ block: true, reason?, terminate? }`; `event.input` is mutable and later handlers see the change. A **throwing** `tool_call` handler blocks the call (live, Prismor survey; `agent-session.ts` rethrows and the agent loop returns an error result), but there is no handler timeout, so a hung handler stalls the call.
 
 ### `after_provider_response` Hook
 

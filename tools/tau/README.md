@@ -42,7 +42,8 @@ The README describes a deliberate split:
 |------|-------|---------|
 | `~/.tau/catalog.toml` | Global | Custom provider/model catalog (same schema as the built-in one) |
 | `~/.tau/sessions/<workspace-slug>/` | Global | Durable JSONL sessions with resume and branching |
-| `~/.tau/state/extensions/` | Global | Installed extensions |
+| `~/.tau/extensions/` | Global | Installed extensions |
+| `~/.tau/state/extensions/` | Global | State kept by built-in extensions |
 | `~/.tau/cache/` | Global | Update-check cache |
 | `.tau/` | Project | Project resources |
 | `.agents/` | Project | Project resources |
@@ -116,8 +117,9 @@ Observed live in session JSONL on st3ve:
 | `bash` | shell | ✅ |
 | `read` | file read | ✅ |
 | `write` | file write | ✅ |
+| `edit` | file edit | source (2026-12-22) |
 
-A minimal, Pi-lineage surface — the same `bash`/`read`/`write` core as omp
+A minimal, Pi-lineage surface — the same `bash`/`read`/`write`/`edit` core as omp
 without omp's `grep`/`todo`/`task` layer. Session records carry both `"name"`
 and `"toolName"` spellings for the same call, so a normalizer should read either.
 
@@ -127,8 +129,8 @@ defaults without persisting.
 
 ## MCP Support
 
-❓ Not documented in the README and not surfaced in `tau --help`. No `tau mcp`
-subcommand exists in 0.4.2.
+❌ None. No `tau mcp` subcommand exists in 0.4.2, and no MCP code was found in
+the source tree (2026-12-22).
 
 ## Tool Substitution
 
@@ -144,8 +146,8 @@ discovered from project `.tau/` and `.agents/` resources.
 
 ## Agent / Subagent Configuration
 
-❓ No subagent surface documented or exposed in the CLI. Consistent with the
-"minimalist" framing — Tau is the smallest harness in this pass.
+Current source ships a built-in subagents extension
+(`src/tau_coding/extensions/builtins/subagents`, 2026-12-22). ❓ Not tested live.
 
 ## CLI Surface
 

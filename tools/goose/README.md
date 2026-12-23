@@ -104,7 +104,7 @@ Any directory containing a `hooks/hooks.json` is picked up automatically at star
 | `BeforeShellExecution` | Before a shell command runs | Shell command | ❌ |
 | `AfterShellExecution` | After a successful shell command | Shell command | ❌ |
 
-12 events (official hooks reference, 2026-12-15). Only `PreToolUse` and `Stop` can actually block/deny the action; a block from any other event is ignored. A blocked `Stop` keeps the turn going, up to a consecutive-block cap (raise it with `GOOSE_STOP_HOOK_BLOCK_CAP`; default not documented).
+12 events (official hooks reference, 2026-12-15). Only `PreToolUse` and `Stop` can actually block/deny the action; a block from any other event is ignored. A blocked `Stop` keeps the turn going, up to a consecutive-block cap (raise it with `GOOSE_STOP_HOOK_BLOCK_CAP`; default 8 in source, 2026-12-22).
 
 ### Hook Input (stdin JSON)
 

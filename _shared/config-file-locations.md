@@ -10,7 +10,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Codex CLI | `~/.codex/config.toml` |
 | Gemini CLI | `~/.gemini/settings.json` |
 | Hermes | `~/.hermes/config.yaml` |
-| Kiro | `~/.kiro/config.json` |
+| Kiro | `~/.kiro/config.yaml` (❓ listed elsewhere here as `config.json`; not settled) |
 | Pi Agent | `~/.pi/agent/settings.json` |
 | Devin CLI | `~/.config/devin/config.json` |
 | OpenCode | `~/.config/opencode/opencode.json` |
@@ -25,7 +25,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Amazon Q Developer CLI | `~/.aws/amazonq/cli-agents/` (per-agent JSON) |
 | Amp | `~/.config/amp/settings.json` |
 | Goose | `~/.config/goose/config.yaml` (Windows: `%APPDATA%\Block\goose\config\config.yaml`) |
-| OpenHands | `~/.openhands/settings.json` |
+| OpenHands | `~/.openhands/agent_settings.json` |
 | Crush | `~/.config/crush/crush.json` |
 | Continue CLI | `~/.continue/config.yaml` |
 | Auggie CLI | `~/.augment/settings.json` (system-wide: `/etc/augment/settings.json`) |
@@ -44,9 +44,16 @@ Quick reference for where each agentic tool stores its configuration.
 | Reasonix | `~/.reasonix/config.toml` (+ `~/.reasonix/.env` for credentials, `~/.reasonix/settings.json` for hooks); `REASONIX_HOME` relocates it |
 | oh-my-pi | `~/.omp/agent/config.yml` (+ `~/.omp/agent/models.yml` for providers) |
 | MiMo Code | `~/.config/mimocode/` (plugins installed as npm modules into this root) |
-| Prime Agent | ❓ not created by a headless run; likely materialized on first interactive `/login` |
+| Prime Agent | `~/.prime/agent/settings.json` (`PRIME_AGENT_CODING_AGENT_DIR` relocates it) |
 | Tau | `~/.tau/catalog.toml` (custom provider/model catalog) |
-| Azure SRE Agent | _cloud service_ — portal (**Builder → Hooks**) or REST API v2 (no local file) |
+| Mistral Vibe | `~/.vibe/config.toml` (hooks in `~/.vibe/hooks.toml`; `VIBE_HOME` relocates it) |
+| CodeBuddy Code | `~/.codebuddy/settings.json` |
+| Letta Code | `~/.letta/settings.json` |
+| Qoder CLI | `~/.qoder/settings.json` (`QODER_CONFIG_DIR` relocates it) |
+| ZCode | `~/.zcode/cli/config.json` |
+| Freehand | `~/.freehand/config.json` (`FREEHAND_HOME` relocates it) |
+| Zed Agent | `~/.config/zed/settings.json` |
+| Azure SRE Agent | _cloud service_ — portal (**Build + setup → Extensions → Hooks**) or REST API v2 (no local file) |
 
 ## Project-Level Config
 
@@ -55,8 +62,8 @@ Quick reference for where each agentic tool stores its configuration.
 | Claude Code | `.claude/settings.json` |
 | Codex CLI | `.codex/config.toml` |
 | Gemini CLI | `.gemini/settings.json` |
-| Hermes | `cli-config.yaml` |
-| Kiro | `.kiro/config.json` |
+| Hermes | — (source reads only `~/.hermes/config.yaml` plus a managed scope; project instructions go in `AGENTS.md`) |
+| Kiro | `.kiro/config.yaml` (❓ as above), plus `.kiro/settings/mcp.json`, `.kiro/hooks/`, `.kiro/agents/` |
 | Pi Agent | `.pi/settings.json` |
 | Devin CLI | `config.json` + `hooks.v1.json` |
 | OpenCode | `opencode.json` |
@@ -84,12 +91,19 @@ Quick reference for where each agentic tool stores its configuration.
 | DeepSeek Harness | `<profile>/cordis.patch.yml` |
 | jcode | `.jcode/mcp.json` (MCP only; ❓ no separate project settings file confirmed) |
 | QM | `deploy/layers/<org>/` (org customization layer) |
-| Codewhale | `AGENTS.md` (`codewhale init` scaffolds it); ❓ no project config file confirmed |
+| Codewhale | `.codewhale/hooks.toml` (hooks); `AGENTS.md` (`codewhale init` scaffolds it) |
 | Reasonix | `./reasonix.toml` (overrides global) + `<workspace>/.reasonix/settings.json` (hooks, loaded **before** global) |
 | oh-my-pi | `.omp/hooks/pre/*.ts` (hook/extension factories); inherits `.claude`, `.cursor`, `.windsurf`, `.gemini`, `.codex`, `.cline`, `.github/copilot`, `.vscode` on first run |
 | MiMo Code | `.mimocode/skills/<name>/SKILL.md` (+ `checkpoint.md` session state) |
 | Prime Agent | `AGENTS.md` / `CLAUDE.md` (disable discovery with `-nc`) |
 | Tau | `.tau/` and `.agents/` resources (+ `AGENTS.md`) |
+| Mistral Vibe | `.vibe/config.toml`, `.vibe/hooks.toml` (trusted folders only) |
+| CodeBuddy Code | `.codebuddy/settings.json` (+ git-ignored `.codebuddy/settings.local.json`) |
+| Letta Code | `.letta/settings.json` (+ `.letta/settings.local.json`) |
+| Qoder CLI | `.qoder/settings.json` (+ `.qoder/settings.local.json`; trusted folders only) |
+| ZCode | `zcode.json` or `.zcode/config.json` |
+| Freehand | none by design |
+| Zed Agent | `.zed/settings.json` (no `agent` key, so no tool permissions) |
 
 ## MCP Config Locations
 
@@ -99,13 +113,13 @@ Quick reference for where each agentic tool stores its configuration.
 | Codex CLI | `~/.codex/config.toml` / `.codex/config.toml` (trusted projects) → `[mcp_servers.<id>]` |
 | Cursor | `.cursor/mcp.json` or `~/.cursor/mcp.json` |
 | Gemini CLI | `settings.json` (`mcpServers` key) |
-| Kiro | `.kiro/config.json` (`mcpServers` key) |
+| Kiro | `.kiro/settings/mcp.json` / `~/.kiro/settings/mcp.json` (`mcpServers` key) |
 | Devin CLI | `.devin/mcp_config.json` (project), `.devin/mcp_config.local.json` (local), `~/.config/devin/mcp_config.json` (user) |
 | OpenCode | `opencode.json` (`mcp.servers` key in V2; V1 puts server names directly under `mcp`) |
 | Factory Droid | `~/.factory/mcp.json` / `.factory/mcp.json` (`mcpServers` key; not `settings.json`) |
 | Trae | `.trae/mcp.json` |
 | GitHub Copilot | `.mcp.json` or `.github/mcp.json` (project) / `~/.copilot/mcp-config.json` (user, CLI) |
-| Kimi Code | `.kimi-code/mcp.json` (project) / `~/.kimi-code/mcp.json` (user); `config.toml` `[mcp]` holds only defaults |
+| Kimi Code | `.kimi-code/mcp.json` or root `.mcp.json` (project) / `~/.kimi-code/mcp.json` (user); `config.toml` `[mcp]` holds only defaults |
 | Google Antigravity | `~/.gemini/config/mcp_config.json` or `~/.gemini/antigravity-cli/mcp_config.json` |
 | Amazon Q Developer CLI | Per-agent `mcpServers` field, or legacy `~/.aws/amazonq/mcp.json` / `.amazonq/mcp.json` |
 | Amp | `settings.json` (`amp.mcpServers` key) |
@@ -116,7 +130,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Auggie CLI | `settings.json` (`mcpServers` key), or `--mcp-config` |
 | Qwen Code | `settings.json` (`mcpServers` key) |
 | Warp | `.warp/.mcp.json` (project) or `~/.warp/.mcp.json` (global); `warp` CLI: `~/.warp_cli/.mcp.json` (macOS), `~/.config/warp-terminal/cli/.mcp.json` (Linux), global only |
-| Cline | `~/.cline/mcp.json` (CLI) / `cline_mcp_settings.json` (extension) |
+| Cline | `~/.cline/data/settings/cline_mcp_settings.json` (CLI and extension; `CLINE_MCP_SETTINGS_PATH` overrides) |
 | Kilo Code | `kilo.jsonc` (`mcp` key) |
 | Junie | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) |
 | Grok Build | `~/.grok/config.toml` / `.grok/config.toml` (`[mcp_servers.*]`) |
@@ -125,6 +139,7 @@ Quick reference for where each agentic tool stores its configuration.
 | jcode | `~/.jcode/mcp.json` (global) / `.jcode/mcp.json` (project) |
 | Paseo | `~/.paseo/config.json` → `daemon.mcp` (server) / `agents.providers.*.mcpServers` (injected into launched agents) |
 | QM | Admin-registered via REST API (org-wide, not a file) |
+| Others | See the matrix in [`mcp-support.md`](mcp-support.md) |
 
 ## Skills Directories
 
@@ -136,9 +151,9 @@ These paths are sourced directly from installer scripts and verified directories
 | Claude Desktop / claude.ai app | _upload-only_ (Settings → Capabilities → Skills) | _upload-only_ — no filesystem discovery |
 | Codex CLI | `~/.agents/skills/` | `.agents/skills/` |
 | **Google Antigravity** | `~/.gemini/skills/` or `~/.gemini/antigravity-cli/skills/` | `.agents/skills/` |
-| OpenCode | `~/.config/opencode/skills/` | `.config/opencode/skills/` |
+| OpenCode | `~/.config/opencode/skills/` | `.opencode/skills/` |
 | GitHub Copilot | `~/.copilot/skills/` | `.copilot/skills/` |
-| OpenClaw | `~/.openclaw/skills/` | `.openclaw/skills/` |
+| OpenClaw | `~/.openclaw/skills/` or `~/.agents/skills/` | `<workspace>/skills/` or `<workspace>/.agents/skills/` |
 | Factory Droid | `~/.factory/skills/` | `.factory/skills/` |
 | Trae | `~/.trae/skills/` | `.trae/skills/` |
 | Trae CN | `~/.trae-cn/skills/` | `.trae-cn/skills/` |
@@ -151,8 +166,8 @@ These paths are sourced directly from installer scripts and verified directories
 | Gemini CLI | `~/.gemini/skills/` | `.gemini/skills/` |
 | Amp | `~/.agents/skills/` | `.agents/skills/` |
 | Crush | `~/.config/crush/skills/` (also reads `.claude/skills/` for compat) | `.crush/skills/` |
-| Warp | ❓ not documented (global) | `.agents/skills/` |
-| OpenHands | ❓ not documented (global) | `.openhands/microagents/` (being renamed "skills") |
+| Warp | `~/.agents/skills/` | `.agents/skills/` |
+| OpenHands | `~/.agents/skills/` | `.agents/skills/` (`.openhands/skills/` and `.openhands/microagents/` are deprecated) |
 | Cline | `~/.cline/skills/` | project-level skill directories |
 | Kilo Code | `~/.kilo/skills/<name>/` | `.kilo/skills/<name>/` |
 | Junie | `~/.junie/skills/<name>/SKILL.md` | `.junie/skills/<name>/SKILL.md` (takes precedence) |
@@ -189,19 +204,19 @@ These paths are sourced directly from installer scripts and verified directories
 | Cursor | `~/.cursor/hooks.json` (global) or `.cursor/hooks.json` (project) | JSON hooks config (`"version": 1`); also loads hooks from `.claude/settings*.json` and `~/.claude/settings.json` |
 | GitHub Copilot | `~/.copilot/hooks/*.json` (user) or `.github/hooks/*.json` (project) | JSON hooks config; the CLI also reads repo `.claude/settings*.json` |
 | Google Antigravity | `~/.gemini/config/hooks.json` (global) or `.agents/hooks.json` (project) | JSON hooks config (not `settings.json`) |
-| OpenClaw | `hooks/` | Shell scripts |
+| OpenClaw | `~/.openclaw/hooks/` or `<workspace>/hooks/` | One directory per hook: `HOOK.md` + `handler.ts` |
 | Google Antigravity | `.agents/rules/` and `.agents/workflows/` | Declarative Rules/Workflows |
 | Amp | `.amp/plugins/*.ts` (project) or `~/.config/amp/plugins/*.ts` (global) | TypeScript Plugin API |
 | Goose | `~/.agents/plugins/<name>/` (global) or `<project>/.agents/plugins/<name>/` (project); hook config at `<plugin>/hooks/hooks.json` | Plugin scripts (Open Plugins spec) — confirmed by live test 2026-07-23 |
 | OpenHands | `.openhands/hooks.json` | JSON hooks config |
-| Cline | `~/Documents/Cline/Hooks/<HookName>` (global) or `.clinerules/hooks/<HookName>` (project) | Named shell scripts, Unix-only |
-| Kilo Code | TypeScript Plugin API (no dedicated hook directory) | JS/TS plugin modules |
+| Cline | `~/Documents/Cline/Hooks/<HookName>` (global) or `.clinerules/hooks/<HookName>` (project) | Named hook scripts; docs say Unix-only |
+| Kilo Code | `.kilo/plugin/` (project) or `~/.config/kilo/plugin/` (global) | JS/TS plugin modules |
 | Junie | Hooks configured under `"hooks"` key in `~/.junie/config.json` (user-scope only) | JSON config, not script directory |
-| Grok Build | `~/.grok/hooks/` (global) or `.grok/hooks/` (project) | Shell scripts |
-| Muse Code | `.muse/hooks.json` (project) or `settings.json` → `hooks` (user) | JSON config, 12 confirmed events |
-| DeepSeek Harness | `packages/hooks/` (bridge plugins: `hooks-claude-code`, `hooks-codex`) | Cordis TypeScript plugins |
+| Grok Build | `~/.grok/hooks/` (global) or `.grok/hooks/` (project) | JSON hook definitions |
+| Muse Code | `.muse/hooks.json` (project) or `settings.json` → `hooks` (user) | JSON config, 17 events |
+| DeepSeek Harness | `packages/experimental/` (bridge plugins: `hooks-claude-code`, `hooks-codex`) | Cordis TypeScript plugins |
 | jcode | Configured under `[hooks]` in `~/.jcode/config.toml` | External commands via env vars + JSON |
-| Paseo | TypeScript plugins installed with `paseo plugin add/install` (per daemon) | `server.on()` / `server.before()` in `index.server.ts`; 11 agent-lifecycle hooks |
+| Paseo | TypeScript plugins installed with `paseo plugin add/install` (per daemon) | `server.addHook()`; 23 documented agent-lifecycle hooks |
 
 ## Git-Ignored / Personal Override Files
 

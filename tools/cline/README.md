@@ -56,8 +56,7 @@ npm install @cline/sdk
 |---|---|---|
 | `~/.cline/data/settings/providers.json` | Global | API keys / provider config |
 | `~/.cline/data/settings/global-settings.json` | Global | General settings |
-| `~/.cline/data/settings/cline_mcp_settings.json` | Global | MCP server config (extension) |
-| `~/.cline/mcp.json` | Global (CLI) | MCP server config (CLI) |
+| `~/.cline/data/settings/cline_mcp_settings.json` | Global | MCP server config (CLI and extension); `CLINE_MCP_SETTINGS_PATH` overrides it |
 | `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/.cline/agents/`, `~/.cline/plugins/`, `~/.cline/cron/` | Global | Global component directories |
 | `~/.cline/data/workflows/` | Global | Global workflows directory (note: nested under `data/`, unlike the other `~/.cline/<component>/` dirs above) |
 | `~/Documents/Cline/Rules/`, `~/Documents/Cline/Hooks/`, `~/Documents/Cline/Workflows/`, `~/Documents/Cline/Plugins/` | Global (alternate/legacy path, Windows: `Documents\Cline\Rules` etc.) | Global rules/hooks/workflows/plugins |
@@ -95,22 +94,23 @@ Hook scripts are placed in:
 - Global: `~/Documents/Cline/Hooks/<HookName>`
 - Workspace/project: `.clinerules/hooks/<HookName>`
 
-Files must be named exactly after the hook event (no extension, e.g. `PreToolUse`), must start with a shebang line (e.g. `#!/usr/bin/env bash`), and must be made executable (`chmod +x`) on Unix-like systems — a git-hooks-style convention.
+Files must be named exactly after the hook event (e.g. `PreToolUse`; current source also accepts script extensions such as `.sh`, `.js`, `.ts`, `.py` and `.ps1`), must start with a shebang line (e.g. `#!/usr/bin/env bash`), and must be made executable (`chmod +x`) on Unix-like systems — a git-hooks-style convention.
 
 ### Supported Events
+
+Which events fire depends on the host (source, 2026-12-22). The **VS Code extension** wires only `TaskStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `TaskComplete` and `TaskCancel`. The CLI/SDK also has `TaskResume`, `TaskError` and `SessionShutdown`. `PreCompact` is an accepted file name that maps to nothing.
 
 | Event | When | Can Block? | Notes |
 |---|---|---|---|
 | `TaskStart` | A new task starts (not on resume) | ✅ (`cancel: true`) in the VS Code extension | In the CLI/SDK hook layers run-start hooks are fire-and-forget unless the host opts into blocking |
-| `TaskResume` | An existing task is resumed | ✅ in the VS Code extension | Same CLI/SDK caveat as `TaskStart` |
+| `TaskResume` | An existing task is resumed | ❌ in the CLI/SDK (fire-and-forget) | Not wired in the VS Code extension |
 | `TaskCancel` | A task is cancelled / aborted mid-work | ❌ (documented as "NOT cancellable") | Only fires if there was active/started work |
-| `TaskComplete` | A task is marked complete | ✅ (per shared schema) | Documented as "coming soon" in the source README |
-| `UserPromptSubmit` | User submits a prompt (initial task, resume, or feedback) | ✅ | |
-| `PreToolUse` | Before a tool executes | ✅ (`cancel: true`; blocking in every host) | Cannot alter the tool's already-decided parameters, only block or inject context for future turns |
+| `TaskComplete` | A task is marked complete | ❌ (the task is already done) | |
+| `TaskError` / `SessionShutdown` | A task fails / the session shuts down | ❌ | CLI/SDK only |
+| `UserPromptSubmit` | User submits a prompt (initial task, resume, or feedback) | ✅ in the VS Code extension only | Fire-and-forget in the CLI/SDK |
+| `PreToolUse` | Before a tool executes | ✅ (`cancel: true`; blocking in every host) | ⚠️ `cancel` stops the **whole run**, not one call. To skip one call, use an SDK plugin whose `beforeTool` returns `{skip: true, reason}`. Cannot alter the tool's already-decided parameters, only block or inject context for future turns |
 | `PostToolUse` | After a tool completes | ❌ (informational; can still return `cancel`, but tool already ran) | |
-| `PreCompact` | Before conversation context is compacted/truncated | ❓ | Documented as "coming soon" in the source README |
-
-❓ `TaskComplete` and `PreCompact` are documented but explicitly marked "coming soon" in the official hooks README as of the fetched date — treat as not-yet-live.
+| `PreCompact` | Before conversation context is compacted/truncated | ❌ | Not wired in any host |
 
 ### Hook Input (stdin JSON)
 
@@ -151,25 +151,26 @@ The documented mechanism is **JSON-field-based, not exit-code-based** — hooks 
 |---|---|
 | stdout JSON `"cancel": false` (or omitted) | Allow execution to continue |
 | stdout JSON `"cancel": true` | Block execution; `errorMessage` shown to user |
-| Hook exceeds 30 s in the VS Code extension (`HOOK_EXECUTION_TIMEOUT_MS`), 120 s in the CLI/SDK hook layers | Times out; ❓ whether the tool then runs or is blocked is not documented |
-| Non-zero exit, crash, or invalid / missing JSON | ❓ Not documented. Exit codes are not part of the contract, so don't rely on them to block; always print `{"cancel": true}` |
+| Hook exceeds 30 s in the VS Code extension (`HOOK_EXECUTION_TIMEOUT_MS`), 120 s in the CLI/SDK hook layers | Times out; the tool runs (fails open; source, 2026-12-22) |
+| Non-zero exit, crash, or invalid / missing JSON | The tool runs. Exit codes are ignored (exit 2 does not block); always print `{"cancel": true}` |
 | `contextModification` > 50 KB (default; `MAX_CONTEXT_MODIFICATION_SIZE`) | Truncated/limited |
 
 ### Example Config
 
 No JSON hook-registration config exists — hooks are auto-discovered by filename/path, not declared in a settings file. There is no matcher: every `PreToolUse` hook sees every tool and must filter on `preToolUse.toolName` itself.
 
-> **Tool names differ by host.** The official example below matches `write_to_file` (the extension's XML-style name). The CLI/SDK `ClineCore` runtime names tools `run_commands` (shell), `editor` / `apply_patch` (edits), `read_files`, etc., so a check for `write_to_file` or `execute_command` never fires there. Match both sets. ❓ The docs don't say which names the current VS Code extension reports to file hooks.
+> **Tool names differ by host.** The official example matches `write_to_file` (the extension's XML-style name). The CLI/SDK `ClineCore` runtime names tools `run_commands` (shell), `editor` / `apply_patch` (edits), `read_files`, etc., so a check for `write_to_file` or `execute_command` never fires there. In current source the VS Code extension passes the SDK names too, so **the official example would not fire**: match both sets (`write_to_file|editor|apply_patch`). The payload shape also differs: CLI 3.0.76 sends `tool_call.name` / `tool_call.input` rather than `preToolUse.*` (live, Prismor survey). The script below is the official example adapted for both; it has not been run in Cline.
 
 Example script (`.clinerules/hooks/PreToolUse`):
 
 ```bash
 #!/usr/bin/env bash
 input=$(cat)
-tool_name=$(echo "$input" | jq -r '.preToolUse.toolName')
-path=$(echo "$input" | jq -r '.preToolUse.parameters.path // ""')
+tool_name=$(echo "$input" | jq -r '.preToolUse.toolName // .tool_call.name')
+path=$(echo "$input" | jq -r '.preToolUse.parameters.path // .tool_call.input.path // ""')
 
-if [[ "$tool_name" == "write_to_file" && "$path" == *.js ]]; then
+# apply_patch carries paths inside the patch text, so it needs its own check
+if [[ "$tool_name" =~ ^(write_to_file|editor)$ && "$path" == *.js ]]; then
   echo '{"cancel": true, "errorMessage": "Project rule: use .ts files only"}'
   exit 0
 fi
@@ -206,9 +207,8 @@ The SDK's `ClineCore` engine (used by the CLI) documents a smaller, renamed buil
 
 ## MCP Support
 
-Config locations:
-- CLI: `~/.cline/mcp.json`
-- Extension: `~/.cline/data/settings/cline_mcp_settings.json` (edited via the MCP Servers panel → Configure → "Configure MCP Servers", or by hand)
+Config location (CLI and extension; some docs still say `~/.cline/mcp.json`, which the CLI does not read):
+- `~/.cline/data/settings/cline_mcp_settings.json` (edited via the MCP Servers panel → Configure → "Configure MCP Servers", or by hand)
 
 ```json
 {
@@ -260,7 +260,7 @@ The **SDK** additionally exposes an `AgentPlugin` model for building custom mult
 - Cline is fully open source (Apache-2.0), unlike several competitors in this catalog that are proprietary CLIs with open-source-adjacent SDKs only.
 - The CLI is explicitly positioned by the vendor as "more than just Cline in the terminal" — a scriptable agent layer meant for CI/CD and shell composition. The CLI 2.0 announcement blog described a `-y` flag for full autonomy, but the current official CLI reference (fetched 2026-08-15) documents this as `--auto-approve <boolean>` instead (default `true`; defaults to `false` in `--acp` mode) — no bare `-y` flag appears in the current flag table, so treat `-y` as superseded/renamed. `--json` (structured output) and piped stdin/stdout are both current.
 - `--acp` flag makes the CLI speak the Agent Client Protocol, for use inside editors like Zed/JetBrains/Neovim/Emacs without a Cline-specific plugin.
-- The hooks feature (file-based, `.clinerules/hooks/`) is explicitly Unix-only (macOS/Linux); there is no Windows hook support as of the fetched docs.
+- The hooks feature (file-based, `.clinerules/hooks/`) is explicitly Unix-only (macOS/Linux); the docs describe no Windows hook support, though current source accepts `.ps1` hook files (❓ not tested).
 - `CLINE_COMMAND_PERMISSIONS` env var provides allow/deny policy control over `execute_command`/shell usage, independent of the hooks system.
 - "Free to use" models were being offered for a limited time on the Cline provider at the time of the CLI 2.0 announcement (Minimax M2.5, Kimi K2.5) — a promotional detail, not a permanent pricing feature.
 
@@ -287,3 +287,4 @@ The **SDK** additionally exposes an `AgentPlugin` model for building custom mult
 | Workflows / slash commands (behavior; does not document file locations — see config-locations row above) | https://docs.cline.bot/core-workflows/using-commands | 2026-08-15 | [official] |
 | GitHub repo (license, monorepo layout: apps/cli, apps/vscode, sdk/) | https://github.com/cline/cline | 2026-08-15 | [github] |
 | "Return to the primitives" CLI philosophy post | https://cline.bot/blog/cline-cli-return-to-the-primitives | 2026-08-15 | [official] |
+| Hook wiring per host, accepted file extensions, failure handling | https://github.com/cline/cline | 2026-12-22 | [github] |

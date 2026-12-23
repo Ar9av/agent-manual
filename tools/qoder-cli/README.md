@@ -100,7 +100,7 @@ Family: **nested `hookSpecificOutput.permissionDecision`**.
 { "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Command text contains rm -rf. Call blocked." } }
 ```
 
-The docs say to set `hookEventName` to the current event name; ❓ whether omitting it voids the decision is not stated. Top-level `"decision": "block"` with `reason` is documented "for events that support rejection"; ❓ whether it applies to `PreToolUse`. When `PreToolUse` hooks disagree: `deny` > `ask` > `allow`. `updatedInput` can rewrite arguments.
+The docs say to set `hookEventName` to the current event name; the bundle (1.1.107) requires it. Top-level `"decision": "block"` with `reason` is documented "for events that support rejection", but on `PreToolUse` the bundle reads only `deny`, not `block`. When `PreToolUse` hooks disagree: `deny` > `ask` > `allow`. `updatedInput` can rewrite arguments.
 
 ### "No opinion" output
 

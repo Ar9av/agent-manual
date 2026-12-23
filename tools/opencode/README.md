@@ -147,6 +147,10 @@ Plugin dependencies go in `.opencode/package.json`; OpenCode runs `bun install` 
 
 ## Built-in Tools
 
+**V2 names (docs, 2026-12-22):** `shell`, `read`, `glob`, `grep`, `edit`, `write`, `patch` (supported GPT models), `webfetch`, `websearch`, `question`, `skill`, `subagent`. A V1 guard that matches `bash` never fires on V2.
+
+V1:
+
 | Tool | Description |
 |------|-------------|
 | `bash` | Execute shell commands |
@@ -180,6 +184,8 @@ Configure MCP servers in `opencode.json`. In **V1** (shown below), server names 
 
 ## Agents
 
+This section describes **V1**. V2 renames the keys to `agents`, `permissions` and `system` (V2 docs, 2026-12-22).
+
 Define specialized agents with custom prompts, models, and tool access. Config key is `agent` (singular), and the system prompt key is `prompt` (points to a file path):
 
 ```json
@@ -200,7 +206,7 @@ Define specialized agents with custom prompts, models, and tool access. Config k
 }
 ```
 
-Agents can also be defined as markdown files in `.opencode/agent/` (filename becomes the agent name). **Live-verified 2026-07-23:** the correct directory is singular `.opencode/agent/` — this matches the `--path` default used by `opencode agent create`, and a file placed there (with `mode: subagent` in its YAML frontmatter) was correctly picked up: `opencode agent list` showed it as `<name> (subagent)`. (Some other docs/examples may show the plural `.opencode/agents/`; treat that as unconfirmed/possibly stale — this page now reflects the live-tested singular form.)
+Agents can also be defined as markdown files in `.opencode/agent/` (filename becomes the agent name). **Live-verified 2026-07-23:** the correct directory is singular `.opencode/agent/` — this matches the `--path` default used by `opencode agent create`, and a file placed there (with `mode: subagent` in its YAML frontmatter) was correctly picked up: `opencode agent list` showed it as `<name> (subagent)`. (The V2 docs use the plural `.opencode/agents/`; the singular form was live-tested on V1.)
 
 > **Live-verified 2026-07-23 — subagent delegation genuinely works.** Wrote a real subagent to `.opencode/agent/writer.md` (frontmatter: `mode: subagent`, `model: openai/gpt-4o-mini`, `tools: {write, read, bash}`) and asked the primary agent to "Use the task tool to delegate to the writer subagent." The transcript showed the delegated step labeled `Writer Agent`, and the target file was created correctly — confirming OpenCode's `task` tool (visible in `opencode agent create --permissions` as an available permission: `bash, read, edit, glob, grep, webfetch, task, todowrite, websearch, lsp, skill`) does real inter-agent delegation, comparable to Claude Code's `Task` tool, Goose's `delegate`, OpenHands' `delegate`, and Codex's `collab`/`SpawnAgent` — and notably more real than the non-functional "subagent" scaffolding found in Crush and Continue CLI during this same testing pass.
 

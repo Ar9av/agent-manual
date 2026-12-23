@@ -11,16 +11,16 @@ see `_shared/mcp-tool-substitution.md`.
 | Claude Code | ✅ Full | `.mcp.json` (project root) / `~/.claude.json` (user and local scope) | First-class support |
 | Codex CLI | ✅ Full | `~/.codex/config.toml` / `.codex/config.toml` (trusted projects) → `[mcp_servers.<id>]`, one table per server | Shared by the Codex CLI, IDE extension and desktop app |
 | Gemini CLI | ✅ Full | `settings.json` → `mcpServers` | Extensions can contribute servers |
-| Kiro | ✅ Full | `.kiro/settings/mcp.json` (workspace) / `~/.kiro/mcp.json` (user) → `mcpServers` | Live-verified 2026-08-19 (`_shared/mcp-tool-substitution.md`); formerly Amazon Q Developer CLI, same product rebranded |
-| Kimi Code | ✅ Full (registration path unconfirmed — see `_shared/mcp-tool-substitution.md`) | Servers in `mcp.json` (project: `.kimi-code/mcp.json`, active only once the project is trusted; user: `~/.kimi-code/mcp.json`; ❓ also reads Claude-style `.mcp.json`). `config.toml` `[mcp]` holds only global defaults (timeouts, deferred loading). ❓ The official page does not name the top-level key (`mcpServers` assumed) | Live-tested 2026-08-19: none of the three documented `mcp.json` locations got a server connected in the current npm package version — open finding, may need the TUI's `/mcp-config` flow |
+| Kiro | ✅ Full | `.kiro/settings/mcp.json` (workspace) / `~/.kiro/settings/mcp.json` (user) → `mcpServers` | Live-verified 2026-08-19 (`_shared/mcp-tool-substitution.md`); formerly Amazon Q Developer CLI, same product rebranded |
+| Kimi Code | ✅ Full (live registration still unconfirmed — see `_shared/mcp-tool-substitution.md`) | `mcp.json` → `mcpServers`: `~/.kimi-code/mcp.json` (user), `.kimi-code/mcp.json` or project-root `.mcp.json` (project, once trusted) | Key and root `.mcp.json` confirmed in source 2026-12-22. `config.toml` `[mcp]` holds only global defaults (timeouts, deferred loading) |
 | Factory Droid | ✅ Full | `~/.factory/mcp.json` (user) / `.factory/mcp.json` (project or ancestor folder) → `mcpServers` | Not `settings.json` |
 | OpenCode | ✅ Full | `opencode.json` → `mcp.servers` (V2) | V1 put server names directly under `mcp` |
 | Devin CLI | ✅ Full | `.devin/mcp_config.json` (project) / `.devin/mcp_config.local.json` (local) / `~/.config/devin/mcp_config.json` (user) → `mcpServers` | Older `config.json` entries migrate on startup |
-| Cursor | ✅ Full | `.cursor/mcp.json` | GUI toggle in Settings > Tools & MCP |
-| Hermes | ✅ Full | `cli-config.yaml` → `mcp_servers` | |
+| Cursor | ✅ Full | `.cursor/mcp.json` | Managed from the **Customize** page |
+| Hermes | ✅ Full | `~/.hermes/config.yaml` → `mcp_servers` | |
 | GitHub Copilot | ✅ Full | CLI: `.mcp.json` or `.github/mcp.json` (project) / `~/.copilot/mcp-config.json` (user) | Project definitions win on a name clash. ❓ VS Code Chat uses its own MCP config; not re-checked here |
-| Pi Agent | ⚠️ Via 3rd-party extension | Requires the community `pi-mcp-adapter` package (no first-party MCP support) | Pi's own docs state "No MCP" is intentional; adapter reads `.mcp.json`/`~/.config/mcp/mcp.json` |
-| OpenClaw | ✅ Full | `config.yaml` → `mcpServers` | |
+| Pi Agent | ✅ Full (built-in extension) | `~/.pi/agent/mcp.json` (user) / `.pi/mcp.json` (project, after trust) → `mcpServers` | `pi mcp add`; stdio and streamable HTTP. Older versions had no first-party MCP and needed the community `pi-mcp-adapter` |
+| OpenClaw | ✅ Full | `~/.openclaw/openclaw.json` → `mcp.servers` | |
 | Trae | ✅ Full (v1.3.0+) | `.trae/mcp.json` | Added in v1.3.0 |
 | Trae CN | ✅ Full (v1.3.0+) | `.trae/mcp.json` | Same as Trae |
 | Google Antigravity | ✅ Full | `~/.gemini/config/mcp_config.json` | Shared with Gemini CLI, remote requires `serverUrl` |
@@ -36,19 +36,26 @@ see `_shared/mcp-tool-substitution.md`.
 | Warp | ✅ Full | `.warp/.mcp.json` (project) / `~/.warp/.mcp.json` (global) | Desktop app also reads Claude Code/Codex-style MCP config. The `warp` CLI reads only `~/.warp_cli/.mcp.json` (macOS) or `~/.config/warp-terminal/cli/.mcp.json` (Linux) |
 | Cline | ✅ Full | `~/.cline/data/settings/cline_mcp_settings.json` (CLI, live-verified v3.0.55) / `cline_mcp_settings.json` (extension) | Docs elsewhere say `~/.cline/mcp.json` — that path is stale for the CLI |
 | Kilo Code | ✅ Full | `kilo.jsonc` → `mcp` | Servers also installable from Kilo Marketplace |
-| Junie | ✅ Full | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) | All MCP tools trusted; no per-tool allowlisting yet |
+| Junie | ✅ Full | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) | MCP calls prompt unless allowlisted; the rule is all-or-nothing, with no per-tool allowlisting |
 | Grok Build | ✅ Full | `~/.grok/config.toml` / `.grok/config.toml` → `[mcp_servers.*]` | Compat fallback: `.mcp.json`, `.cursor/mcp.json`, `~/.claude.json` |
 | Muse Code | ✅ Full | `~/.config/muse/settings.json` → `mcp_servers` (user) / `.mcp.json` (project) | Transports: `stdio`, `streamable_http` (no `sse`). No server loads in an untrusted workspace |
 | DeepSeek Harness | ✅ Full | `cordis.yml` via `@deepseek-ai/dsh-mcp-client` plugin | One plugin instance = one server; stdio + streamable-http |
 | jcode | ✅ Full | `~/.jcode/mcp.json` (global) / `.jcode/mcp.json` (project) | Accepts both `mcpServers` and legacy `servers` key |
 | Paseo | ✅ Both directions | `~/.paseo/config.json` → `daemon.mcp` (server); `agents.providers` / `agent.create` hook → `mcpServers` (injector) | Orchestrator: serves its own agent/workspace/terminal/schedule tool catalog to launched agents (`injectIntoAgents`, default off); narrow per provider with `paseoTools` |
-| QM | ✅ Full (admin-gated) | Admin-registered via REST API, org-wide | Not per-user; auth modes `none`/`bearer`/`client-credentials` |
+| QM | ✅ Full (admin-gated) | Admin-registered via REST API, org-wide | Not per-user; auth modes `none`/`bearer`/`client-credentials`/`oauth-user`/`organization` |
 | Codewhale | ✅ Full | `~/.codewhale/mcp.json` (own file, **not** `config.toml`; `codewhale mcp init` writes a template) | Live-confirmed. Rich schema: per-server `enabled_tools`/`disabled_tools`, `required`, and `connect`/`execute`/`read` timeouts. Full CLI: `list/init/connect/tools/add/login/logout/remove/enable/disable/validate/add-self`. Also runs as an MCP *server* (`codewhale mcp-server`, or `mcp add-self`) |
 | Reasonix | ✅ Full | `~/.reasonix/config.toml` → `[[plugins]]` | `type` = `stdio` (default) / `http` / `sse`; `${VAR}` and `${VAR:-default}` expansion in `command`/`args`/`env`/`url`/`headers`; per-plugin startup/call/tool timeouts |
-| oh-my-pi | ✅ Full | Project `.mcp.json` (live-confirmed loaded with no prompt) plus **inherited** declarations from `.claude`, `.cursor`, `.windsurf`, `.gemini`, `.codex`, `.cline`, `.github/copilot`, `.vscode` on first run | Tools exposed as `mcp__<server>_<tool>` with hyphens rewritten to underscores. Docs cover protocol transports, runtime lifecycle, and server/tool authoring; audit inherited servers before trusting a fresh clone |
+| oh-my-pi | ✅ Full | Native `.omp/mcp.json` / `~/.omp/agent/mcp.json`; project `.mcp.json` (live-confirmed loaded with no prompt) plus **inherited** declarations from `.claude`, `.cursor`, `.windsurf`, `.gemini`, `.codex`, `.cline`, `.github/copilot`, `.vscode` on first run | Tools exposed as `mcp__<server>_<tool>` with hyphens rewritten to underscores. Docs cover protocol transports, runtime lifecycle, and server/tool authoring; audit inherited servers before trusting a fresh clone |
 | MiMo Code | ✅ Full | `~/.config/mimocode/mimocode.jsonc` → `mcp` key (**OpenCode schema**: `{type:"local", command:[...], enabled}`) | `mimo mcp add` is TUI-interactive only — no non-interactive flags, so scripted setup must write the file. `mcp list` reports its source as `opencode:~/.config/mimocode`, confirming the OpenCode lineage. OAuth per server: `mcp auth` / `mcp logout` / `mcp debug` |
 | Prime Agent | ✅ Full | `prime-agent mcp <add\|list\|get\|remove>` — stdio form is `mcp add <name> [--cwd D] [--env C=S] -- <cmd> [args...]` (`--command` is rejected) | ⚠️ MCP tool use is expressed as Python inside the `ipython` REPL, so there is no distinct MCP tool-call event to gate |
 | Tau | ❌ None | — | Live-confirmed: no `tau mcp` subcommand and no MCP surface in `--help` as of 0.4.2 |
+| Mistral Vibe | ✅ Full | `~/.vibe/config.toml` / `.vibe/config.toml` (trusted) → `[[mcp_servers]]` | `stdio`/`http`/`streamable-http` |
+| CodeBuddy Code | ✅ Full | `~/.codebuddy/.mcp.json` (user) / `.mcp.json` (project) → `mcpServers` | Project servers need approval on first connection |
+| Qoder CLI | ✅ Full | `~/.qoder/settings.json` (user) / `.qoder/settings.local.json` (local) → `mcpServers`; `.mcp.json` (project) | `stdio`/`sse`/`http`/`ws` |
+| Letta Code | ✅ via `/mcp` | ❓ config file not documented | — |
+| ZCode | ✅ Full | `~/.zcode/cli/config.json` / `zcode.json` / `.zcode/config.json` → `mcp.servers` | Needs `features.mcp: true` |
+| Freehand | ✅ through bash | `~/.freehand/config.json` → `mcp_servers` | Adds no tools: calls run as `freehand mcp call ...` |
+| Zed Agent | ✅ Full | `~/.config/zed/settings.json` / `.zed/settings.json` (trusted) → `context_servers` | — |
 
 ## Standard MCP Config Format
 
@@ -121,7 +128,7 @@ Remote connections strictly require `serverUrl` (not `url` or `httpUrl`).
 
 When an MCP server is connected, the agent automatically discovers its tools. Tools appear in the agent's tool list alongside built-in tools.
 
-In Cursor, use **Settings > Tools & MCP** to see all loaded servers and toggle individual tools on/off.
+In Cursor, open **Customize** to see, enable and disable servers.
 
 ## Sources
 

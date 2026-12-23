@@ -255,7 +255,9 @@ Crush's internal `Coordinator` manages multiple named agents — at minimum a `"
 
 > **Live-tested 2026-07-23 — subagents are NOT currently user-invokable, despite the scaffolding above.** Ran `crush run "Use a subagent/task tool to create subagent-test.txt..."` on v0.86.0; the main agent just did the work itself via its own `write` tool — no delegation occurred. Checked the built-in tools list directly against the `internal/agent/tools/` source tree on GitHub: there is **no `task`/`agent`/`delegate` tool** among the ~30 built-in tool files (bash, edit, view, grep, glob, etc. — see Built-in Tools above), so there is currently no mechanism for the LLM to invoke the "task" agent even though it's defined in the `Coordinator`. This is confirmed by the `Coordinator` interface's own source comment on `SetMainAgent`: `// INFO: (kujtim) this is not used yet — we will use this when we have multiple agents`. **Conclusion:** Crush's multi-agent architecture is real but not yet wired into a usable feature — don't rely on "ask Crush to delegate to a subagent" working today; the `coder`/`task` split is preparatory scaffolding, not a shipped subagent capability like Claude Code's `Task` tool or Goose's `delegate` tool.
 >
-> **Update 2026-12-15 (docs, not re-tested):** the v1.0.0 hooks docs say tool hooks fire for subagents "(the task tool, `agentic_fetch`, and friends)", which implies a task tool now exists. Re-test before relying on either finding.
+> **Update 2026-12-15 (docs, not re-tested):** the v1.0.0 hooks docs say tool hooks fire for subagents "(the task tool, `agentic_fetch`, and friends)", which implies a task tool now exists.
+>
+> **Update 2026-12-22 (source, not re-tested):** current `main` has an `agent` tool (`internal/agent/agent_tool.go`), so the v0.86.0 conclusion above is out of date.
 
 ## Multi-Model / Provider Routing
 

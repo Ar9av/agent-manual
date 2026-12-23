@@ -201,20 +201,21 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 | Code | Label | Behavior |
 |------|-------|----------|
 | `0` | Success | stdout parsed as JSON; preferred for all logic including blocking |
-| `2` | System Block | Action aborted; stderr content used as rejection reason |
-| Other non-zero | Warning | Non-fatal; CLI continues with original parameters |
+| `2` | System Block | Action aborted; stderr content used as rejection reason. Source: with no output at all, exit 2 is **no decision** and the call runs |
+| Other non-zero | Warning (docs) | Docs: non-fatal, the CLI continues. Source: `1` continues, **any other code with plain-text output denies** |
 
-**Canonical blocking pattern:** Exit `0` and output `{"decision": "deny", "reason": "..."}` (`"block"` is an alias). The docs call exit 0 "Preferred for all logic". `decision` accepts only `allow` or `deny`/`block`; `ask` is not a documented value, so don't send it.
+**Canonical blocking pattern:** Exit `0` and output `{"decision": "deny", "reason": "..."}` (`"block"` is an alias). The docs call exit 0 "Preferred for all logic". `decision` accepts only `allow` or `deny`/`block`; `ask` is not a documented value. It is implemented in source (it forces a confirmation) and ended a headless run in a live test, so don't send it.
 
-**Exit `2`:** blocks, with stderr as the reason. Live (everyhook, 0.64.0) it needed non-empty stderr, and exit 3 also blocked, contrary to the docs. Prefer the JSON deny.
+**What the source does (`hookRunner.ts`, 2026-12-22):** a JSON object on stdout (or on stderr if stdout is empty) is used whatever the exit code. Plain text with exit 0 or 1 is allow; plain text with **any other code is deny**. No output at all is no decision, even at exit 2. That explains the live results (everyhook, 0.64.0) that exit 2 needs non-empty stderr and that exit 3 blocks, contrary to the docs. Prefer the JSON deny.
 
 **Failure behavior (fails open):**
 
 | Outcome | What happens | Basis |
 |---------|--------------|-------|
-| Crash / exit other than 0 or 2 | Warning; the call proceeds with original parameters | official |
-| Timeout | ❓ official docs silent; the call ran in a live test | everyhook (third-party) |
-| Invalid / non-JSON stdout | ❓ official docs silent; treated as allow | agenthooks (third-party) |
+| Exit 1, or a crash with no output | Warning; the call proceeds with original parameters | official, source |
+| Other non-zero exit with text output | **Denied**, although the docs say warning | source; everyhook live |
+| Timeout | No decision; the call runs | source; everyhook live |
+| Invalid / non-JSON stdout | Allow at exit 0 or 1, deny at other codes | source |
 
 There is no fail-closed switch. A crashing security hook lets the tool run, so catch your own errors and print an explicit deny.
 
@@ -246,7 +247,7 @@ There is no fail-closed switch. A crashing security hook lets the tool run, so c
 ## MCP Support
 
 - Configure MCP servers in `settings.json` under `mcpServers`
-- Extensions can also contribute hooks via `settings.json`
+- Extensions can also contribute hooks via their own `hooks/hooks.json`
 
 ## Extensions
 
@@ -277,3 +278,4 @@ Extensions can provide additional tools and hook configurations. Hooks from inst
 | Main docs | https://geminicli.com/docs/ | 2026-07-23 | [official] |
 | GitHub repo | https://github.com/google-gemini/gemini-cli | 2026-07-23 | [github] |
 | Google blog (Gemini CLI → Antigravity CLI transition) | https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/ | 2026-07-23 | [official] |
+| Hook runner (exit-code and output handling) | https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/hooks/hookRunner.ts | 2026-12-22 | [github] |

@@ -14,14 +14,14 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Read file | ✅ Read | ✅ read_file | ✅ read_file | ✅ read | ✅ ReadFile | ✅ Read | ✅ read_file | ✅ read_file | ✅ read | ✅ Read | ✅ Read files | ✅ read | ✅ (chat) | ✅ read_file |
-| Read multiple files | ✅ Read (loop) | ✅ multi_tool_use | ✅ read_many_files | ✅ read | ✅ ReadFile | ✅ Read | ✅ read_file | ✅ read_file | ✅ read | ✅ Read | ✅ Read files | ✅ read | ✅ | ✅ |
+| Read file | ✅ Read | ⚠️ via shell | ✅ read_file | ✅ read | ✅ Read | ✅ Read | ✅ read_file | ✅ read | ✅ read | ✅ read | ✅ Read files | ✅ read | ✅ (chat) | ✅ read_file |
+| Read multiple files | ✅ Read (loop) | ⚠️ via shell | ✅ read_many_files | ✅ read | ✅ Read | ✅ Read | ✅ read_file | ✅ read | ✅ read | ✅ read | ✅ Read files | ✅ read | ✅ | ✅ |
 | Read images | ✅ Read | ⚠️ | ✅ read_file | ✅ read | ✅ ReadMediaFile | ❌ | ✅ vision_analyze | ✅ | ❓ | ✅ | ✅ | ❓ | ❌ | ✅ |
-| Read PDF | ✅ Read | ❌ | ✅ read_file | ✅ read | ✅ ReadFile | ❌ | ✅ | ✅ | ❓ | ✅ | ❌ | ❓ | ❌ | ❌ |
+| Read PDF | ✅ Read | ❌ | ✅ read_file | ✅ read | ✅ Read | ❌ | ✅ | ✅ | ❓ | ✅ | ❌ | ❓ | ❌ | ❌ |
 | Read video/audio | ❌ | ❌ | ✅ read_file | ❌ | ✅ ReadMediaFile | ❌ | ✅ video_analyze | ❌ | ❓ | ❓ | ❌ | ❓ | ❌ | ❌ |
-| Write/create file | ✅ Write | ✅ write_file | ✅ write_file | ✅ write | ✅ WriteFile | ✅ Create | ✅ write_file | ✅ write_file | ✅ write | ✅ Write | ✅ Edit files | ✅ write | ✅ (diff) | ✅ create_file |
-| Edit/patch file | ✅ Edit/MultiEdit | ✅ apply_patch | ✅ replace | ✅ write | ✅ StrReplaceFile | ✅ Edit/ApplyPatch | ✅ patch | ✅ edit_file | ✅ edit | ✅ Edit | ✅ Edit files | ✅ edit | ✅ (diff) | ✅ insert_edit |
-| List directory | ✅ LS | ✅ read_file | ✅ list_directory | ✅ read (dirs) | ✅ Glob | ✅ LS | ✅ search_files | ✅ ls | ✅ ls | ✅ LS | ✅ Search | ✅ ls | ❌ | ✅ list_directory |
+| Write/create file | ✅ Write | ✅ apply_patch | ✅ write_file | ✅ write | ✅ Write | ✅ Create | ✅ write_file | ✅ write | ✅ write | ✅ write | ✅ Edit files | ✅ write | ✅ (diff) | ✅ create_file |
+| Edit/patch file | ✅ Edit/MultiEdit | ✅ apply_patch | ✅ replace | ✅ write | ✅ Edit | ✅ Edit/ApplyPatch | ✅ patch | ✅ edit | ✅ edit | ✅ edit | ✅ Edit files | ✅ edit | ✅ (diff) | ✅ insert_edit |
+| List directory | ✅ LS | ⚠️ via shell | ✅ list_directory | ✅ read (dirs) | ✅ Glob | ✅ LS | ✅ search_files | ✅ ls | ✅ ls | ✅ LS | ✅ Search | ✅ ls | ❌ | ✅ list_directory |
 | Pattern match files | ✅ Glob | ❌ | ✅ glob | ✅ glob | ✅ Glob | ✅ Glob | ✅ search_files | ✅ glob | ✅ glob | ✅ Glob | ✅ Search files | ✅ glob | ❌ | ✅ |
 | Search file content | ✅ Grep | ❌ | ✅ grep_search | ✅ grep | ✅ Grep | ✅ Grep | ✅ search_files | ✅ grep | ✅ grep | ✅ Grep | ✅ Semantic search | ✅ grep | ❌ | ✅ |
 | Apply unified diff | ❌ | ✅ apply_patch | ❌ | ❌ | ❌ | ✅ ApplyPatch | ✅ patch | ❌ | ✅ apply_patch | ❌ | ❌ | ❌ | ✅ (native) | ❌ |
@@ -33,13 +33,13 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Run shell command | ✅ Bash | ✅ shell | ✅ run_shell_command | ✅ shell | ✅ Shell | ✅ Execute | ✅ terminal | ✅ bash | ✅ exec | ✅ Bash | ✅ Run shell | ✅ bash | ⚠️ via lint/test | ✅ run_in_terminal |
-| Long-lived / PTY session | ❌ | ✅ exec_command | ❌ | ❌ | ❌ | ❌ | ✅ process | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Feed stdin to process | ❌ | ✅ write_stdin | ❌ | ❌ | ❌ | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Manage background process | ❌ | ❌ | ✅ list_background_processes | ❌ | ✅ TaskList/TaskStop | ❌ | ✅ process | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Run shell command | ✅ Bash | ✅ shell | ✅ run_shell_command | ✅ shell | ✅ Bash | ✅ Execute | ✅ terminal | ✅ bash | ✅ exec | ✅ exec | ✅ Run shell | ✅ bash | ⚠️ via lint/test | ✅ run_in_terminal |
+| Long-lived / PTY session | ❌ | ✅ exec_command | ❌ | ❌ | ❌ | ❌ | ✅ process_manage | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Feed stdin to process | ❌ | ✅ write_stdin | ❌ | ❌ | ❌ | ❌ | ✅ process_manage | ❌ | ❌ | ✅ write_to_process | ❌ | ❌ | ❌ | ❌ |
+| Manage background process | ❌ | ❌ | ✅ list_background_processes | ❌ | ✅ TaskList/TaskStop | ❌ | ✅ process_manage | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Execute code (sandbox) | ❌ | ⚠️ code_interpreter | ❌ | ❌ | ❌ | ❌ | ✅ execute_code | ❌ | ✅ code_execution | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Run tests | ⚠️ via Bash | ⚠️ via shell | ⚠️ via shell | ⚠️ via shell | ⚠️ via Shell | ⚠️ via Execute | ⚠️ via terminal | ⚠️ via bash | ⚠️ | ✅ run_tests | ✅ run_tests | ⚠️ | ✅ --test-cmd | ✅ run_tests |
-| Scheduled/cron tasks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ cronjob | ❌ | ✅ cron | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Run tests | ⚠️ via Bash | ⚠️ via shell | ⚠️ via shell | ⚠️ via shell | ⚠️ via Bash | ⚠️ via Execute | ⚠️ via terminal | ⚠️ via bash | ⚠️ | ✅ run_tests | ✅ run_tests | ⚠️ | ✅ --test-cmd | ✅ run_tests |
+| Scheduled/cron tasks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ cronjob_manage | ❌ | ✅ cron | ❌ | ❌ | ❌ | ❌ | ❌ |
 | AWS CLI calls | ❌ | ❌ | ❌ | ✅ aws | ❌ | ❌ | 🔌 MCP | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
@@ -48,7 +48,7 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Web search | ✅ WebSearch | ✅ web_search | ✅ google_web_search | ✅ web_search | ✅ SearchWeb | ✅ WebSearch | ✅ web_search | ✅ fetch | ✅ web_search | ✅ WebSearch | ✅ Web | ✅ fetch | ❌ | ✅ web_search |
+| Web search | ✅ WebSearch | ✅ web_search | ✅ google_web_search | ✅ web_search | ✅ WebSearch | ✅ WebSearch | ✅ web_search | ❌ (not built in) | ✅ web_search | ❓ (only `webfetch` is documented) | ✅ Web | ✅ fetch | ❌ | ✅ web_search |
 | Fetch URL content | ✅ WebFetch | ❌ | ✅ web_fetch | ✅ web_fetch | ✅ FetchURL | ✅ FetchUrl | ✅ web_extract | ✅ fetch | ✅ web_fetch | ✅ WebFetch | ❌ | ✅ fetch | ❌ | ❌ |
 | Search X/Twitter | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ x_search | ❌ | ✅ x_search | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -58,9 +58,9 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Navigate to URL | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_navigate | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
-| Screenshot / DOM snapshot | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_snapshot | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
-| Click / interact with elements | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_click | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Navigate to URL | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Screenshot / DOM snapshot | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Click / interact with elements | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
 | Type into form fields | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_type | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
 | Get JS console output | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ browser_console | ✅ browser | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Raw CDP / DevTools | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ browser_cdp | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -96,14 +96,14 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Spawn subagent | ✅ Agent | ✅ multi_tool_use | ✅ invoke_agent | ✅ subagent / delegate | ✅ Agent | ✅ (Task tool) | ✅ delegate_task | ⚠️ Via tmux/extension | ✅ subagents | ❓ | ✅ subagentStart | ❌ | ❌ | ❌ |
+| Spawn subagent | ✅ Agent | ✅ spawn_agent | ✅ invoke_agent | ✅ subagent / delegate | ✅ Agent | ✅ (Task tool) | ✅ delegate_task | ⚠️ Via tmux/extension | ✅ subagents | ✅ run_subagent | ✅ subagentStart | ❌ | ❌ | ❌ |
 | Parallel tool calls | ✅ | ✅ multi_tool_use.parallel | ✅ | ✅ delegate | ✅ | ✅ | ✅ | ⚠️ Via extension | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | On-demand tool loading | ❌ | ❌ | ❌ | ✅ tool_search | ❌ | ❌ | ❌ | ❌ | ✅ tool_search | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Planning mode | ✅ (via prompt) | ❌ | ❌ | ❌ | ✅ EnterPlanMode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Ask user clarification | ✅ AskUserQuestion | ❌ | ✅ ask_user | ❌ | ✅ AskUserQuestion | ❌ | ✅ clarify | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Task / todo list | ✅ TodoRead/Write | ✅ update_plan | ❌ | ✅ todo | ✅ SetTodoList | ✅ TodoWrite | ✅ todo | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Ask user clarification | ✅ AskUserQuestion | ❌ | ✅ ask_user | ❌ | ✅ AskUserQuestion | ❌ | ✅ clarify | ❌ | ❌ | ✅ ask_user_question | ✅ Ask Questions | ❌ | ❌ | ❌ |
+| Task / todo list | ✅ TodoRead/Write | ✅ update_plan | ❌ | ✅ todo | ❓ | ✅ TodoWrite | ✅ todo_list | ❌ | ❌ | ✅ todo_write | ❌ | ❌ | ❌ | ❌ |
 | Session-persistent memory | ❌ | ❌ | ✅ save_memory | ✅ knowledge | ❌ | ❌ | ✅ memory | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Skill activation | ✅ Skill tool | ✅ skills | ✅ activate_skill | ❌ | ✅ skills | ❌ | ✅ skill_manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Skill activation | ✅ Skill tool | ✅ skills | ✅ activate_skill | ❌ | ✅ skills | ❌ | ✅ skill_manage | ✅ | ❌ | ✅ skill | ❌ | ❌ | ❌ | ❌ |
 
 ---
 
@@ -111,14 +111,14 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Send Slack message | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | ✅ send_message | 🔌 MCP | ✅ message | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❌ | 🔌 MCP |
+| Send Slack message | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❓ | 🔌 MCP | ✅ message | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❌ | 🔌 MCP |
 | Discord management | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ discord | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Spotify control | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ spotify_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Home Assistant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ ha_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Feishu/Lark docs | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ feishu_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Kanban board | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ kanban_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Multiple LLM routing | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ mixture_of_agents | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Delayed message (checkpoint) | ❌ | ❌ | ❌ | ❌ | ✅ SendDMail | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Delayed message (checkpoint) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
 
@@ -134,8 +134,8 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Read Jupyter notebook | ✅ NotebookRead | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Edit Jupyter notebook | ✅ NotebookEdit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Read Jupyter notebook | ✅ NotebookRead | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ notebook_read | ❌ | ❌ | ❌ | ❌ |
+| Edit Jupyter notebook | ✅ NotebookEdit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ notebook_edit | ❌ | ❌ | ❌ | ❌ |
 | Google Workspace (Docs/Sheets) | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
@@ -148,8 +148,8 @@ Which hook events fire for each agent activity:
 |---|---|---|---|---|---|---|
 | Any tool use | PreToolUse / PostToolUse | PreToolUse / PostToolUse | BeforeTool / AfterTool | PreToolUse / PostToolUse | PreToolUse / PostToolUse | PreToolUse / PostToolUse |
 | Shell command specifically | PreToolUse(Bash) | PreToolUse(Bash) (shell and `exec_command` both match as `Bash`) | BeforeTool(run_shell_command) | PreToolUse(shell) | PreToolUse(Bash) | PreToolUse(Execute) |
-| File read specifically | PreToolUse(Read) | PreToolUse(Bash) (reads go through the shell; PreToolUse covers Bash, `apply_patch`, MCP) | BeforeTool(read_file) | PreToolUse(read) | PreToolUse(ReadFile) ❓ | PreToolUse(Read) |
-| File write/edit | PreToolUse(Write/Edit) | PreToolUse(apply_patch) | BeforeTool(write_file) / BeforeTool(replace) | PreToolUse(write) | PreToolUse(WriteFile) ❓ | PreToolUse(Create/Edit) |
+| File read specifically | PreToolUse(Read) | PreToolUse(Bash) (reads go through the shell; PreToolUse covers Bash, `apply_patch`, MCP) | BeforeTool(read_file) | PreToolUse(read) | PreToolUse(Read) | PreToolUse(Read) |
+| File write/edit | PreToolUse(Write/Edit) | PreToolUse(apply_patch) | BeforeTool(write_file) / BeforeTool(replace) | PreToolUse(write) | PreToolUse(Write/Edit) | PreToolUse(Create/Edit) |
 | MCP tool use | PreToolUse | PreToolUse | BeforeTool(`mcp_<server>_<tool>`) | PreToolUse(@mcp) | PreToolUse | PreToolUse(`<server>___.*`) (regex is tested against the Droid name; `mcp__.*` matches nothing) |
 | Prompt submitted | UserPromptSubmit | UserPromptSubmit | BeforeAgent | UserPromptSubmit | UserPromptSubmit | UserPromptSubmit |
 | LLM call | — | PreModelRequest / PostModelRequest (diagnostic only) | BeforeModel / AfterModel | — | — | — |
@@ -183,7 +183,7 @@ Not all hooks listed above can block execution. Post-tool hooks that **can** blo
 
 All Pre/Before tool hooks in this table can block, but **exit 2 is not portable**: Codex blocks on exit 2 only when stderr is non-empty, Kimi and Factory Droid deny with JSON only when it is nested under `hookSpecificOutput`, and outside this table Antigravity ignores exit 2 (fails open), Copilot CLI denies on any non-zero exit without passing a reason, and Cursor discards stdout JSON on exit 2. Prefer each agent's JSON deny at exit 0. See [hook-engineering §3](../hook-engineering/README.md#3-deny-and-failure-matrix).
 
-> Kimi Code tool names: the Kimi tool page lists `Bash`/`Read`/`Write`, while `agent-tools-hooks-config.md` lists `Shell`/`ReadFile`/`WriteFile`. The shell matcher is `Bash` per the official hooks example; the file-tool names are marked ❓ until re-checked.
+> Kimi Code tool names: `Bash`, `Read`, `Write`, `Edit`, `WebSearch`, `FetchURL`, confirmed in source on 2026-12-22. The older `Shell`/`ReadFile`/`WriteFile` names are gone.
 
 ## Sources
 

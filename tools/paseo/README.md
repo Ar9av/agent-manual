@@ -128,6 +128,8 @@ Paseo's hook system lives in **TypeScript plugins**, not in a config-file matche
 | `access.policy.change.after` | Notification | `{ previousMode, mode, … }` | ❌ | — |
 | `access.denied.after` | Notification | `{ operation, requirement, reason }` | ❌ | — |
 
+**Unreleased `main` (2026-12-22) has 27 hooks, 13 of them waiting.** It adds `agent.message.before`, `access.admit.before`, `access.policy.before` and `access.invitation.before`, and makes `agent.permission.before` a waiting hook that can allow or deny. The v0.22.4 release still treats that one as a notification.
+
 Paseo does **not** wait for notification hooks. `terminal.create.before` and `command.run.before` gate Paseo's own terminals and workspace scripts, not the launched agent's `Bash` tool calls. Plugin-defined tools attached in `agent.open.before` run in the plugin process with a 10-minute ceiling, separate from the 30 s hook timeout.
 
 Crucially, these are **agent-lifecycle** hooks, not per-tool-call hooks: Paseo sees turns, permission requests, and agent/workspace creation, but individual `Bash`/`Read` tool calls stay inside the underlying agent CLI and must be intercepted with *that* tool's own hook system.

@@ -98,16 +98,16 @@ Exit 0, nothing on stdout. Non-JSON stdout is ignored. ❓ No explicit `allow` o
 |------|---------------------------------------|
 | exit `0` | Action proceeds |
 | exit `2` | Blocks; stderr shown to the agent |
-| other non-zero exit | Exit `1`: "Non-blocking error - logged, action continues". Other codes: ❓ |
-| crash / missing binary | ❓ not documented |
-| timeout (`timeout`, **milliseconds**; command default 60 s, prompt default 30000 ms) | ❓ behaviour not documented |
+| other non-zero exit | Runs. Docs, exit `1`: "Non-blocking error - logged, action continues"; other codes do the same in source |
+| crash / missing binary | Runs (source, 2026-12-22) |
+| timeout (`timeout`, **milliseconds**; command default 60 s, prompt default 30000 ms) | Runs: fails open (source, 2026-12-22) |
 | invalid JSON on stdout | ❓ (non-JSON stdout is ignored on `PostToolUse`) |
 | native fail-closed switch | None documented |
 
 ### Trust and loading
 
 - **Paths and precedence:** `.letta/settings.local.json` → `.letta/settings.json` → `~/.letta/settings.json`, "in priority order"; hooks from all are merged, "with local hooks running first". `/hooks` manages them.
-- **Trust gate:** ❓ none documented for project hooks. Mods are declared "fully trusted code"; project-local mods are not supported.
+- **Trust gate:** project and local hooks load only in trusted workspaces (source, 2026-12-22; not in the docs). A repo's `.letta/settings.json` with `hooks.disabled: true` can switch off user hooks (Prismor survey). Mods are declared "fully trusted code"; project-local mods are not supported.
 - **Other agents' hook files:** ❓ not documented. The settings page does not mention `.claude/`.
 - **Shell tool name:** `Bash`. Matchers: `"Bash"` (exact name), `"Edit|Write"` (regex alternation), `"Notebook.*"`, `"*"` or `""` (all). Only tool events take a matcher. ❓ Case sensitivity and anchoring not stated.
 
@@ -161,7 +161,7 @@ Custom subagents: Markdown with YAML frontmatter in `.letta/agents/` (project) o
 
 ## Notes
 
-- A Claude Code hook that returns nested `hookSpecificOutput` JSON with exit 0 does nothing here: use exit 2 + stderr.
+- A nested `hookSpecificOutput` **deny** with exit 0 does nothing here: use exit 2 + stderr. `updatedInput` and `additionalContext` JSON are honoured (source, 2026-12-22).
 - Calls targeting another agent's memory directory are denied even in `unrestricted` mode (memory guard).
 - Letta Code can also run as `letta server`, over ACP, and on Slack/Telegram/other channels; hooks/mods coverage there is ❓ (Desktop listeners support tool/turn events and permission rules, not lifecycle events).
 

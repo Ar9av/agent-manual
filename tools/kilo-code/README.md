@@ -82,6 +82,7 @@ Kilo Code (CLI) has **no Claude-Code-style shell-hook system** (no JSON-over-std
 | `permission.ask` | Custom permission decision | ✅ (auto-allow/auto-deny) |
 | `command.execute.before` | Before a slash command executes (e.g. `/commit`) | ❌ (mutate resulting `parts` only; not documented as blockable) |
 | `shell.env` | Modify shell environment | n/a |
+| `dispose` | Plugin teardown | n/a |
 | `auth` / `provider` | Register auth flows / dynamic model catalogs | n/a |
 | `experimental.chat.messages.transform`, `experimental.chat.system.transform`, `experimental.session.compacting`, `experimental.compaction.autocontinue`, `experimental.text.complete` | Experimental transforms | ❓ (not described as blocking) |
 
@@ -116,7 +117,7 @@ export default { id: "my-plugin", server: myPlugin }
 
 Not applicable — plugins run in-process; there is no documented exit-code contract for the Plugin API.
 
-**Failure behavior: ❓.** The Plugins page (2026-12-15) does not say what happens when a hook throws something other than the intended block, is slow, or hangs, and documents no hook timeout. Treat it as unknown and keep `tool.execute.before` guards simple. The docs' examples key on `input.tool`, with `"bash"` for the shell tool and `"read"` for file reads. The page does not mention loading Claude Code hooks (`.claude/settings.json`) or any `hooks.json`.
+**Failure behavior:** a hook that throws in `tool.execute.before` blocks the call (live, 7.8.40, Prismor survey; source agrees), and there is no hook timeout, so a hung hook stalls it. The Plugins page documents neither. `--pure` or `KILO_PURE=1` drops all plugins, including guards. The docs' examples key on `input.tool`, with `"bash"` for the shell tool and `"read"` for file reads. The page does not mention loading Claude Code hooks (`.claude/settings.json`) or any `hooks.json`.
 
 ### Setup Scripts (separate, narrower mechanism)
 
@@ -151,8 +152,8 @@ The Agent Manager runs a setup script automatically whenever a new worktree is c
 | `kilo-playwright_browser_snapshot` | Capture an accessibility snapshot |
 | `question` | Prompt the user with selectable response options |
 | `task` | Start a sub-agent session |
-| `todowrite` / `todoread` | Manage session task lists |
-| `plan` | Enter structured planning mode |
+| `todowrite` | Manage session task lists |
+| `plan_exit` | Leave structured planning mode |
 | `skill` | Invoke a reusable skill module |
 | `agent_manager` | Manage VS Code sessions/worktrees |
 | `{server}_{tool}` | Dynamically registered MCP tools |
@@ -199,7 +200,7 @@ Config location: `~/.config/kilo/kilo.jsonc` (global) or `kilo.jsonc` / `.kilo/k
 ## Skills / Commands
 
 - Skills location: `.kilo/skills/<name>/` (project scope), `~/.kilo/skills/<name>/` (global scope, per the marketplace/skills doc page — note the path-convention discrepancy flagged above)
-- Format: one directory per skill; "task-specific instructions and resources that Kilo can load when relevant." Discovered and loaded automatically by the agent during a session based on context (no manual per-invocation slash command documented in the fetched pages). ❓ Exact required file inside a skill directory (e.g., a `SKILL.md` manifest) was not confirmed from the fetched source.
+- Format: one directory per skill; "task-specific instructions and resources that Kilo can load when relevant." Discovered and loaded automatically by the agent during a session based on context (no manual per-invocation slash command documented in the fetched pages). Each directory holds a `SKILL.md` manifest.
 - Additional servers/skills can be installed via the **Marketplace** (`/docs/customize/marketplace`).
 
 ---

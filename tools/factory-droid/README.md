@@ -125,7 +125,7 @@ Event-specific additional fields:
 | `PreToolUse` | `tool_name`, `tool_input` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response` |
 | `UserPromptSubmit` | `prompt` |
-| `Stop` / `SubagentStop` | `reason` |
+| `Stop` / `SubagentStop` | `stop_hook_active`, `tool_execution_count`, `elapsed_time` (ms); `SubagentStop` adds `calling_session_id` |
 
 `permission_mode` values: `"off"`, `"spec"`, `"auto-low"`, `"auto-medium"`, `"auto-high"`.
 

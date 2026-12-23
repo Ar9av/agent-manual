@@ -215,5 +215,3 @@ Not applicable in the CLI-skill sense. Behavior is shaped by `spec.instructions`
 | Agent Hooks (concept; 2 events, exit codes, `failMode`, portal path; page updated 2026-10-28) | https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks | 2026-12-15 | [official] |
 | Create & manage hooks (portal; Build + setup → Extensions → Hooks) | https://learn.microsoft.com/en-us/azure/sre-agent/create-manage-hooks-ui | 2026-12-15 | [official] |
 | Configure hooks (REST API v2; `failMode: block` blocks the tool result; page updated 2026-10-29) | https://learn.microsoft.com/en-us/azure/sre-agent/tutorial-agent-hooks | 2026-12-15 | [official] |
-</content>
-</invoke>

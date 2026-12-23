@@ -128,7 +128,7 @@ Only meaningful for `PreToolUse` and `UserPromptSubmit` (which uses `"decision":
 | Code | Meaning |
 |------|---------|
 | `0` | Allow (`PreToolUse`); success (passive events) |
-| `2` | Deny (`PreToolUse` only) |
+| `2` | Deny (`PreToolUse` and `UserPromptSubmit`) |
 | Other / timeout / crash / malformed output | Fail-open by default: "Only an explicit `deny` blocks." The failure is recorded and the tool call proceeds |
 
 **Fail-closed switch:** set `"failClosed": true` on a hook to deny on timeout, crash or unreadable output. It applies only to `PreToolUse` and `UserPromptSubmit`; on other events it is ignored and logged. In `.claude/settings.json` the same switch is `"onFailure": "block"`; `.cursor/hooks.json` follows the same rules, so set `failClosed` there too.
