@@ -39,6 +39,7 @@ Node/Bun toolchain was needed on the host.
 | `~/.omp/agent/sessions/` | Global | Session transcripts |
 | `~/.omp/logs/` | Global | Per-process logs plus a `*-audit.json` audit sidecar |
 | `~/.omp/natives/<version>/` | Global | Versioned native core |
+| `.omp/mcp.json`, `~/.omp/agent/mcp.json` | Project / Global | Native MCP server files; root `.mcp.json` is a portable fallback |
 | `.omp/hooks/pre/*.{ts,js}`, `.omp/hooks/post/*.{ts,js}` | Project | Hook/extension factories (see Hooks) |
 | `~/.omp/agent/hooks/pre/`, `~/.omp/agent/hooks/post/` | Global | User hook factories (`<agentDir>/hooks/...`) |
 
@@ -106,7 +107,9 @@ code. The full return type is `{ block?, reason?, input?, additionalContext? }`.
 **Failure behavior (official `docs/hooks.md`, 2026-12-15):** if a `tool_call`
 handler throws, the wrapper **fails closed**: it blocks the call and discards
 collected context. For other events, `HookRunner.emit(...)` catches the error,
-emits a `HookError` and continues (fails open). ❓ No hook timeout is documented.
+emits a `HookError` and continues (fails open). A `tool_call` handler that
+exceeds `extensionHandlers.toolCallTimeoutMs` (default 30 s) also **blocks**;
+most other handlers have a 30 s budget (`docs/extensions.md`, 2026-12-22).
 
 The factory can also `pi.sendMessage(...)` (persistent custom messages),
 `pi.appendEntry(...)` (non-LLM state), `pi.registerCommand(...)` (slash
@@ -124,6 +127,9 @@ commands), `pi.registerMessageRenderer(...)`, `pi.exec(...)`, and log through
 4. Explicitly configured paths
 
 ### Events (26, per `docs/hooks.md`, 2026-12-15)
+
+This is the legacy hook surface. Hook files load through the extension runner,
+whose API has more events (for example `input`, `user_bash`, `session_stop`).
 
 - **Session (12):** `session_start`, `session_before_switch`, `session_switch`,
   `session_clear`, `session_before_branch`, `session_branch`,
@@ -155,8 +161,7 @@ from the documented tool listing.
 | `web_search` | One query across configured providers, returns answer plus citations | doc |
 | `learn` | Capture a reusable lesson; optionally promote it into a managed skill | doc |
 | `manage_skill` | Create, update, or delete an isolated managed skill | doc |
-| `orchestrate` | Run independent work through parallel subagents, verifying each phase | doc |
-| `workflowz` | Build a deterministic multi-subagent workflow over the `task` tool | doc |
+| `edit`, `glob`, `find`, `eval`, `ask`, `lsp`, `debug`, … | Rest of the 30-name list in `src/tools/builtin-names.ts` (2026-12-22). `orchestrate` and `workflowz`, listed here earlier, are not tool names | source |
 
 `--tools=<list>` allowlists specific tools, `--no-tools` disables all built-ins,
 and `--no-lsp` drops the LSP tools, formatting, and diagnostics.

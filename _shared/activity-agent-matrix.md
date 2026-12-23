@@ -20,7 +20,7 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 | Read PDF | ✅ Read | ❌ | ✅ read_file | ✅ read | ✅ ReadFile | ❌ | ✅ | ✅ | ❓ | ✅ | ❌ | ❓ | ❌ | ❌ |
 | Read video/audio | ❌ | ❌ | ✅ read_file | ❌ | ✅ ReadMediaFile | ❌ | ✅ video_analyze | ❌ | ❓ | ❓ | ❌ | ❓ | ❌ | ❌ |
 | Write/create file | ✅ Write | ✅ write_file | ✅ write_file | ✅ write | ✅ WriteFile | ✅ Create | ✅ write_file | ✅ write_file | ✅ write | ✅ Write | ✅ Edit files | ✅ write | ✅ (diff) | ✅ create_file |
-| Edit/patch file | ✅ Edit/MultiEdit | ✅ apply_patch | ✅ replace | ✅ write | ✅ StrReplaceFile | ✅ Edit/ApplyPatch | ✅ patch | ✅ edit_file | ✅ edit | ✅ Edit | ✅ Edit files | ✅ edit | ✅ (diff) | ✅ insert_edit |
+| Edit/patch file | ✅ Edit/MultiEdit | ✅ apply_patch | ✅ replace | ✅ write | ✅ Edit | ✅ Edit/ApplyPatch | ✅ patch | ✅ edit_file | ✅ edit | ✅ Edit | ✅ Edit files | ✅ edit | ✅ (diff) | ✅ insert_edit |
 | List directory | ✅ LS | ✅ read_file | ✅ list_directory | ✅ read (dirs) | ✅ Glob | ✅ LS | ✅ search_files | ✅ ls | ✅ ls | ✅ LS | ✅ Search | ✅ ls | ❌ | ✅ list_directory |
 | Pattern match files | ✅ Glob | ❌ | ✅ glob | ✅ glob | ✅ Glob | ✅ Glob | ✅ search_files | ✅ glob | ✅ glob | ✅ Glob | ✅ Search files | ✅ glob | ❌ | ✅ |
 | Search file content | ✅ Grep | ❌ | ✅ grep_search | ✅ grep | ✅ Grep | ✅ Grep | ✅ search_files | ✅ grep | ✅ grep | ✅ Grep | ✅ Semantic search | ✅ grep | ❌ | ✅ |
@@ -33,10 +33,10 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Run shell command | ✅ Bash | ✅ shell | ✅ run_shell_command | ✅ shell | ✅ Shell | ✅ Execute | ✅ terminal | ✅ bash | ✅ exec | ✅ Bash | ✅ Run shell | ✅ bash | ⚠️ via lint/test | ✅ run_in_terminal |
-| Long-lived / PTY session | ❌ | ✅ exec_command | ❌ | ❌ | ❌ | ❌ | ✅ process | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Feed stdin to process | ❌ | ✅ write_stdin | ❌ | ❌ | ❌ | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Manage background process | ❌ | ❌ | ✅ list_background_processes | ❌ | ✅ TaskList/TaskStop | ❌ | ✅ process | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Run shell command | ✅ Bash | ✅ shell | ✅ run_shell_command | ✅ shell | ✅ Bash | ✅ Execute | ✅ terminal | ✅ bash | ✅ exec | ✅ exec | ✅ Run shell | ✅ bash | ⚠️ via lint/test | ✅ run_in_terminal |
+| Long-lived / PTY session | ❌ | ✅ exec_command | ❌ | ❌ | ❌ | ❌ | ✅ process_manage | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Feed stdin to process | ❌ | ✅ write_stdin | ❌ | ❌ | ❌ | ❌ | ✅ process_manage | ❌ | ❌ | ✅ write_to_process | ❌ | ❌ | ❌ | ❌ |
+| Manage background process | ❌ | ❌ | ✅ list_background_processes | ❌ | ✅ TaskList/TaskStop | ❌ | ✅ process_manage | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Execute code (sandbox) | ❌ | ⚠️ code_interpreter | ❌ | ❌ | ❌ | ❌ | ✅ execute_code | ❌ | ✅ code_execution | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Run tests | ⚠️ via Bash | ⚠️ via shell | ⚠️ via shell | ⚠️ via shell | ⚠️ via Shell | ⚠️ via Execute | ⚠️ via terminal | ⚠️ via bash | ⚠️ | ✅ run_tests | ✅ run_tests | ⚠️ | ✅ --test-cmd | ✅ run_tests |
 | Scheduled/cron tasks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ cronjob | ❌ | ✅ cron | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -96,14 +96,14 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Spawn subagent | ✅ Agent | ✅ multi_tool_use | ✅ invoke_agent | ✅ subagent / delegate | ✅ Agent | ✅ (Task tool) | ✅ delegate_task | ⚠️ Via tmux/extension | ✅ subagents | ❓ | ✅ subagentStart | ❌ | ❌ | ❌ |
+| Spawn subagent | ✅ Agent | ✅ multi_tool_use | ✅ invoke_agent | ✅ subagent / delegate | ✅ Agent | ✅ (Task tool) | ✅ delegate_task | ⚠️ Via tmux/extension | ✅ subagents | ✅ run_subagent | ✅ subagentStart | ❌ | ❌ | ❌ |
 | Parallel tool calls | ✅ | ✅ multi_tool_use.parallel | ✅ | ✅ delegate | ✅ | ✅ | ✅ | ⚠️ Via extension | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | On-demand tool loading | ❌ | ❌ | ❌ | ✅ tool_search | ❌ | ❌ | ❌ | ❌ | ✅ tool_search | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Planning mode | ✅ (via prompt) | ❌ | ❌ | ❌ | ✅ EnterPlanMode | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Ask user clarification | ✅ AskUserQuestion | ❌ | ✅ ask_user | ❌ | ✅ AskUserQuestion | ❌ | ✅ clarify | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Task / todo list | ✅ TodoRead/Write | ✅ update_plan | ❌ | ✅ todo | ✅ SetTodoList | ✅ TodoWrite | ✅ todo | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Ask user clarification | ✅ AskUserQuestion | ❌ | ✅ ask_user | ❌ | ✅ AskUserQuestion | ❌ | ✅ clarify | ❌ | ❌ | ✅ ask_user_question | ✅ Ask Questions | ❌ | ❌ | ❌ |
+| Task / todo list | ✅ TodoRead/Write | ✅ update_plan | ❌ | ✅ todo | ❓ | ✅ TodoWrite | ✅ todo_list | ❌ | ❌ | ✅ todo_write | ❌ | ❌ | ❌ | ❌ |
 | Session-persistent memory | ❌ | ❌ | ✅ save_memory | ✅ knowledge | ❌ | ❌ | ✅ memory | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Skill activation | ✅ Skill tool | ✅ skills | ✅ activate_skill | ❌ | ✅ skills | ❌ | ✅ skill_manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Skill activation | ✅ Skill tool | ✅ skills | ✅ activate_skill | ❌ | ✅ skills | ❌ | ✅ skill_manage | ✅ | ❌ | ✅ skill | ❌ | ❌ | ❌ | ❌ |
 
 ---
 
@@ -118,7 +118,7 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 | Feishu/Lark docs | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ feishu_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Kanban board | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ kanban_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Multiple LLM routing | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ mixture_of_agents | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Delayed message (checkpoint) | ❌ | ❌ | ❌ | ❌ | ✅ SendDMail | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Delayed message (checkpoint) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
 
@@ -134,8 +134,8 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Read Jupyter notebook | ✅ NotebookRead | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Edit Jupyter notebook | ✅ NotebookEdit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Read Jupyter notebook | ✅ NotebookRead | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ notebook_read | ❌ | ❌ | ❌ | ❌ |
+| Edit Jupyter notebook | ✅ NotebookEdit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ notebook_edit | ❌ | ❌ | ❌ | ❌ |
 | Google Workspace (Docs/Sheets) | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---

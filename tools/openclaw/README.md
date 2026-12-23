@@ -113,8 +113,8 @@ my-hook/
 | `session:patch` | Session fields patched | Privileged patches, `sessionEntry`, `patch`, `cfg` |
 | `agent:bootstrap` | Before agent workspace bootstrap files are injected | Mutable `bootstrapFiles` array, `agentId` |
 | `gateway:startup` | After channels start and hooks are loaded | Startup environment state |
-| `gateway:shutdown` | Gateway process begins exit | `reason`, `restartExpectedMs` (5s default wait budget) |
-| `gateway:pre-restart` | Before scheduled gateway restart | `reason`, `restartExpectedMs` (10s default wait budget) |
+| `gateway:shutdown` | Gateway process begins exit | `reason`, `restartExpectedMs` (waits up to 1 second) |
+| `gateway:pre-restart` | Before scheduled gateway restart | `reason`, `restartExpectedMs` (waits up to 1 more second) |
 | `message:received` | Inbound chat message arrives | `from`, `content`, `channelId`, `metadata` (`senderId`, `senderName`, `guildId`) |
 | `message:sent` | Outbound message delivered | `to`, `content`, `success`, `channelId` |
 | `message:transcribed` | Audio file transcribes | `transcript`, `from`, `channelId`, `mediaPath` |
@@ -345,7 +345,7 @@ Agents and custom providers are declared in `openclaw.json` (JSON5). Multi-agent
 
 - **Event-Driven vs. Lifecycle Hooks:** Operator-level internal hooks in folders (discovered via `HOOK.md`) are asynchronously non-blocking. Intercepting or blocking tool commands requires compiling in-process plugins via the SDK.
 - **Trace Context:** Agent lifecycle hooks receive W3C-compatible `trace` contexts inside events for OpenTelemetry logging correlation.
-- **Plugin Hook Access Control:** `plugins.entries.<id>.hooks.allowPromptInjection` controls whether core blocks `before_prompt_build` prompt-mutating fields from legacy `before_agent_start`. `plugins.entries.<id>.hooks.allowConversationAccess` gates raw conversation access in typed hooks.
+- **Plugin Hook Access Control:** `plugins.entries.<id>.hooks.allowPromptModification` controls whether core blocks `before_prompt_build` prompt-mutating fields from legacy `before_agent_start`. `plugins.entries.<id>.hooks.allowConversationAccess` gates raw conversation access in typed hooks.
 - **Supported Channels:** Discord, Slack, WhatsApp, Telegram, Google Chat, iMessage, Signal, Microsoft Teams, Matrix, IRC, Feishu, LINE, Mattermost, Nextcloud Talk, Nostr, Synology Chat, Tlon, Twitch, Zalo, Zalo Personal, WeChat, QQ, WebChat.
 
 ## Testing Status

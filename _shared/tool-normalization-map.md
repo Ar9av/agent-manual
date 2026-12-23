@@ -19,7 +19,7 @@ Modeled on the normalized event schema used by adapters like `_normalize_claude`
 
 Tools whose *only* function is control-flow inside the harness (ask-user, plan-mode toggles, background-job polling) are still listed under `other` for completeness, tagged with what they actually do, since a security/audit layer usually still wants visibility into them even though they aren't file/shell/network primitives.
 
-**Adapter status** — of the 41 tools tracked in this repo, Prismor's `runtime/hooks.py` currently ships live adapters for **Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor, OpenClaw, and Hermes** (7/41 — plus Windsurf and Grok CLI, which aren't tracked in this repo). The other 34 rows below are unmapped in Prismor today; this table is the input for scoping those adapters the way PR #247 scoped Gemini.
+**Adapter status** — of the 50 tools tracked in this repo, Prismor's `runtime/hooks.py` currently ships live adapters for **Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor, OpenClaw, and Hermes** (7/50 — plus Windsurf and Grok CLI, which aren't tracked in this repo). The other sections below are unmapped in Prismor today, and the tools added since September 2026 have no section here yet; this table is the input for scoping those adapters the way PR #247 scoped Gemini.
 
 ---
 
@@ -49,8 +49,7 @@ Tools whose *only* function is control-flow inside the harness (ask-user, plan-m
 | Native tool | Type | Notes |
 |---|---|---|
 | `shell` | `shell` | Hook payload `tool_name` is `Bash`: official docs (2026-12-15) say shell and `exec_command` calls "match as `Bash`". agenthooks fixtures from Codex 0.142–0.145 show `shell`, so accept both |
-| `read_file` | `file_read` | |
-| `write_file` | `file_write` | |
+| `read_file` / `write_file` | `file_read` / `file_write` | ❓ no handler with these names found in current source (2026-12-22) |
 | `apply_patch` | `file_write` | unified diff; hook payload carries the patch in `tool_input.command`; also matched by `Edit`/`Write` matchers |
 | `exec_command` / `write_stdin` | `shell` | long-lived PTY session |
 | `update_plan` | `other:todo` | |
@@ -63,7 +62,8 @@ Tools whose *only* function is control-flow inside the harness (ask-user, plan-m
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `run_in_terminal` | `shell` | |
+| `bash` / `powershell` | `shell` | Copilot CLI |
+| `run_in_terminal` | `shell` | VS Code |
 | `read_file` | `file_read` | |
 | `create_file` / `insert_edit_into_file` | `file_write` | |
 | `list_directory` | `other:search` | |
@@ -115,8 +115,7 @@ Tools whose *only* function is control-flow inside the harness (ask-user, plan-m
 | `write` | `file_write` | |
 | `edit` | `file_write` | targeted edits |
 | `apply_patch` | `file_write` | multi-file unified diff |
-| `search` | `other:search` | ripgrep-backed |
-| `web_fetch` | `network` | |
+| `web_search` / `web_fetch` | `network` | `search` is not a built-in name |
 
 ## Hermes Agent — adapter: ✅ `_normalize_hermes`
 
@@ -124,39 +123,44 @@ Hermes ships 50+ tools; only the categories that map cleanly are enumerated — 
 
 | Native tool(s) | Type | Notes |
 |---|---|---|
-| `terminal`, `process` | `shell` | |
+| `terminal`, `process_manage` | `shell` | |
 | `read_file`, `search_files` | `file_read` | |
 | `write_file`, `patch` | `file_write` | |
 | `web_search`, `web_extract`, `x_search` | `network` | |
 | `memory` | `memory` | |
 | `delegate_task` | `subagent_spawn` | |
 | `clarify` | `other:elicitation` | |
-| `todo` | `other:todo` | |
+| `todo_list` | `other:todo` | |
 | `session_search` | `other:search` | prior-session recall, not filesystem |
 | `skill_manage`, `skills_list` | `other:skill_invoke` | |
-| `cronjob` | `other:scheduling` | |
+| `cronjob_manage` | `other:scheduling` | |
 | `execute_code` | `shell` | sandboxed code exec |
-| `browser_*` (10 tools) | `other:browser` | navigate/click/type/scroll/vision/cdp/console/dialog/get_images |
+| `browser_exec`, `browser_cdp`, `browser_dialog`, `browser_vault` | `other:browser` | replaced the older per-action `browser_*` tools |
 | `image_generate`, `video_generate`, `video_analyze`, `text_to_speech`, `vision_analyze` | `other:media_gen` | |
-| `send_message`, `discord`, `discord_admin`, `feishu_*` | `other:messaging` | |
-| `ha_call_service`, `ha_get_state`, `ha_list_entities`, `ha_list_services` | `other:home_automation` | |
+| `discord`, `discord_admin`, `feishu_*` | `other:messaging` | ❓ `feishu_*` not in the static toolset list |
+| `ha_call_service`, `ha_get_state`, `ha_list_entities`, `ha_list_services` | `other:home_automation` | ❓ not in the static toolset list |
 | `computer_use` | `other:browser` | full desktop control |
 | `spotify_*` (7), `kanban_*` (9), `yb_*` (5) | `other:third_party_api` | |
 | `mixture_of_agents` | `subagent_spawn` | fan-out to multiple models |
 
 ## Devin CLI — adapter: ❌
 
-No single canonical built-in-tools table is published (docs focus on hooks); inferred from hook/skill docs and general Devin tool behavior. Mark entries below as inferred, not `[official]`.
+Names are from the tool page (`tools/devin-cli/README.md`).
 
-| Native tool (inferred) | Type | Notes |
+| Native tool | Type | Notes |
 |---|---|---|
-| shell/terminal exec | `shell` | name not confirmed in public docs |
-| file read | `file_read` | |
-| file write/edit | `file_write` | |
-| skills (`~/.config/devin/skills/`, `.devin/skills/`) | `other:skill_invoke` | |
-| subagent profiles (`.devin/agents/`) | `subagent_spawn` | |
+| `exec` | `shell` | also `write_to_process` for input to a running shell |
+| `read`, `notebook_read` | `file_read` | |
+| `write`, `edit`, `apply_patch`, `notebook_edit` | `file_write` | |
+| `grep`, `glob` | `other:search` | |
+| `webfetch` | `network` | |
+| `skill` | `other:skill_invoke` | |
+| `run_subagent` | `subagent_spawn` | |
+| `todo_write` | `other:todo` | |
+| `ask_user_question` | `other:elicitation` | |
+| `mcp_call_tool` | `other:mcp_passthrough` | all MCP calls arrive under this one name; unpack the input |
 
-**[attempted live-verify st3ib, inconclusive]** `curl -fsSL https://cli.devin.ai/install.sh | bash` installs cleanly with no account needed (installed v3000.3.27 to `~/.local/bin/devin`, 4KB — a small native ELF, not a Node/Python bundle). `devin --help` confirms a `sandbox` subcommand described as "Process sandboxing for the exec tool," which at least confirms the shell tool is internally called **`exec`**, not a bare "shell/terminal" name — worth updating the inferred row above. Actually starting a session requires login (`Error: Login canceled` with no credentials), and per this task's rules no account was created. `strings` on the binary found no `"exec"`/`"read_file"`/`"write_file"`/`"skill"`/`"subagent"` literal matches at all — the binary appears to negotiate its tool schema server-side rather than embedding it client-side, so static inspection couldn't confirm more than the `exec` name above. Rest of the table remains inferred/unconfirmed.
+**[attempted live-verify st3ib, inconclusive]** `curl -fsSL https://cli.devin.ai/install.sh | bash` installs cleanly with no account needed (installed v3000.3.27 to `~/.local/bin/devin`, 4KB — a small native ELF, not a Node/Python bundle). `devin --help` confirms a `sandbox` subcommand described as "Process sandboxing for the exec tool," which at least confirms the shell tool is internally called **`exec`**, not a bare "shell/terminal" name — now reflected in the table above. Actually starting a session requires login (`Error: Login canceled` with no credentials), and per this task's rules no account was created. `strings` on the binary found no `"exec"`/`"read_file"`/`"write_file"`/`"skill"`/`"subagent"` literal matches at all — the binary appears to negotiate its tool schema server-side rather than embedding it client-side, so static inspection couldn't confirm more than the `exec` name above. This run confirmed nothing beyond `exec`.
 
 ## Factory Droid — adapter: ❌
 
@@ -173,7 +177,7 @@ No single canonical built-in-tools table is published (docs focus on hooks); inf
 | `WebSearch` | `network` | [live-verified st3ve] |
 | `FetchUrl` | `network` | [live-verified st3ve] |
 | `TodoWrite` | `other:todo` | auto-included for all droids — [live-verified st3ve] |
-| `mcp__<server>__<tool>` | `other:mcp_passthrough` | dynamic |
+| `<server>___<tool>` | `other:mcp_passthrough` | dynamic; hook matchers also accept the exact name `mcp__<server>__<tool>`, but a regex is tested against the triple-underscore form |
 
 **[live-verified st3ve]** Installed via `npm install -g droid` (pulls the real `@factory/cli-linux-x64` native binary). No `tools list`/`--help` subcommand exposes tool names, but every name above was confirmed present as an exact-case string literal via `strings` on the bundled (not-stripped) ELF binary, at counts consistent with real usage (`Execute`×24, `Read`×19, `LS`×12, `Grep`×10, `Glob`×10, `Create`×16, `Edit`×19, `ApplyPatch`×9, `WebSearch`×6, `FetchUrl`×6, `TodoWrite`×12) — the whole table is confirmed accurate as-is.
 
@@ -206,23 +210,21 @@ No single canonical built-in-tools table is published (docs focus on hooks); inf
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `Shell` | `shell` | |
-| `ReadFile` | `file_read` | |
+| `Bash` | `shell` | |
+| `Read` | `file_read` | |
 | `ReadMediaFile` | `file_read` | images/video, ≤100MB |
-| `WriteFile` | `file_write` | |
-| `StrReplaceFile` | `file_write` | |
+| `Write` / `Edit` | `file_write` | |
 | `Glob` / `Grep` | `other:search` | |
-| `SearchWeb` | `network` | |
+| `WebSearch` | `network` | |
 | `FetchURL` | `network` | |
 | `Agent` | `subagent_spawn` | `coder`/`explore`/`plan` subagent types |
 | `AskUserQuestion` | `other:elicitation` | |
-| `SetTodoList` | `other:todo` | |
-| `Think` | `other:reasoning` | |
-| `SendDMail` | `other:messaging` | delayed/checkpoint messages |
 | `EnterPlanMode` / `ExitPlanMode` | `other:planning` | |
 | `TaskList` / `TaskOutput` / `TaskStop` | `other:job_control` | background task management |
 
-**[live-verified st3ve]** Installed via `npm install -g @moonshot-ai/kimi-code`; no `tools list` command, but grepping the bundled `dist/main.mjs` confirmed exact-case literal matches for `Shell`, `ReadFile`, `WriteFile`, `Glob`, `Grep`, `FetchURL`, `Agent`, `AskUserQuestion`, `SetTodoList`, `Think`, `EnterPlanMode`, `ExitPlanMode`, `TaskList`, `TaskOutput`, `TaskStop`. Two rows are ❓ pending further verification: `SearchWeb` was only found internally as `SEARCH_WEB` (different casing — the row's name may be wrong), and `StrReplaceFile` / `SendDMail` were not found under any casing searched (may have been renamed or are gated behind a provider-specific schema not present in the bundled JS).
+Names above are from current source (2026-12-22), which no longer has `Shell`, `ReadFile`, `WriteFile`, `StrReplaceFile`, `SearchWeb`, `SetTodoList`, `Think` or `SendDMail`. The older bundle check follows.
+
+**[live-verified st3ve, older build]** Installed via `npm install -g @moonshot-ai/kimi-code`; no `tools list` command, but grepping the bundled `dist/main.mjs` confirmed exact-case literal matches for `Shell`, `ReadFile`, `WriteFile`, `Glob`, `Grep`, `FetchURL`, `Agent`, `AskUserQuestion`, `SetTodoList`, `Think`, `EnterPlanMode`, `ExitPlanMode`, `TaskList`, `TaskOutput`, `TaskStop`. Two rows are ❓ pending further verification: `SearchWeb` was only found internally as `SEARCH_WEB` (different casing — the row's name may be wrong), and `StrReplaceFile` / `SendDMail` were not found under any casing searched (may have been renamed or are gated behind a provider-specific schema not present in the bundled JS).
 
 ## Aider — adapter: ❌ (no tool-calling loop)
 
@@ -251,13 +253,15 @@ No published built-in-tools table (docs focus on the `pi-yaml-hooks` package and
 
 ## OpenCode — adapter: ❌
 
-Docs describe the plugin/hook surface (`tool.execute.before/after`) but not a canonical built-in tool name list — OpenCode's toolset is largely defined via the `tool()` factory + Zod schemas, so tool names are project-specific/dynamic rather than a fixed vendor set. Treat any `tool.execute.*` event's `tool` field as needing per-deployment mapping.
+The V2 tools page (2026-12-22) names `shell`, `read`, `glob`, `grep`, `edit`, `write`, `patch`, `webfetch`, `websearch`, `question`, `skill` and `subagent`. V1 calls the shell tool `bash`, so a V1 guard matching `bash` never fires on V2.
+
+The V1 docs describe the plugin/hook surface (`tool.execute.before/after`) but not a canonical built-in tool name list — OpenCode's toolset is largely defined via the `tool()` factory + Zod schemas, so tool names are project-specific/dynamic rather than a fixed vendor set. Treat any `tool.execute.*` event's `tool` field as needing per-deployment mapping.
 
 **[attempted live-verify st3ve, inconclusive]** Installed via `npm install -g opencode-ai` (pulls the real `opencode-linux-x64` Bun-compiled binary). `opencode --help` / `opencode debug --help` expose no tool-listing subcommand — `opencode debug v2` ("debug v2 catalog and built-in plugins") printed only an internal Effect-runtime dump, not a tool schema. `strings` on the compiled binary found weak, ambiguous matches for lowercase `bash`/`read`/`write`/`glob`/`list`/`patch` substrings, not reliable enough to assert as confirmed tool names. This live attempt corroborates the doc's own claim that there's no fixed, statically-discoverable built-in tool list — leaving this entry as-is.
 
-## Trae / Trae CN — adapter: ❌ (no native hook system)
+## Trae / Trae CN — adapter: ❌
 
-No native hook or tool-name API — extensibility is MCP-only, so there's no first-party payload to normalize. Any Prismor integration would have to go through the MCP server layer instead of a hooks adapter (see `_shared/mcp-support.md`).
+Trae has a native hook system (6 events, `.trae/hooks.json`; see `tools/trae/README.md`), so a hooks adapter is possible. Whether Trae CN ships it is ❓.
 
 **Could not install/inspect on st3ve.** Trae ships only as an Electron IDE desktop download from `https://www.trae.ai` (Mac/Windows/Linux `.deb`/`.rpm`) — there is no headless CLI binary, npm package, or curl installer script documented anywhere, and installing a full Electron GUI app just to grep its resources wasn't attempted given the disk budget and the GUI-first nature of the product. Trae CN shares the same codebase/distribution model. Left as doc-only for both.
 
@@ -300,7 +304,7 @@ No native hook or tool-name API — extensibility is MCP-only, so there's no fir
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `Bash` | `shell` | [live-verified st3ve] |
+| `shell_command` | `shell` | current name in the docs; `Bash` was live-verified on st3ve in an older build, so match both |
 | `Read` | `file_read` | [live-verified st3ve] |
 | `create_file` | `file_write` | [live-verified st3ve] |
 | `edit_file` | `file_write` | [live-verified st3ve] |
@@ -334,7 +338,7 @@ No native hook or tool-name API — extensibility is MCP-only, so there's no fir
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `TerminalTool` | `shell` | [live-verified st3ve] |
+| `TerminalTool` | `shell` | [live-verified st3ve] class name; **hooks receive `terminal`** |
 | `FileEditorTool` | `file_read` + `file_write` | single tool covers read, write, and edit — [live-verified st3ve] |
 | `TaskTrackerTool` | `other:todo` | [live-verified st3ve] |
 | `BrowserToolSet` | `other:browser` | navigate/click/fill/extract — [live-verified st3ve] |
@@ -386,6 +390,8 @@ No native hook or tool-name API — extensibility is MCP-only, so there's no fir
 
 ## Auggie CLI — adapter: ❌
 
+**Auggie 1.x renamed these tools:** `launch-process` → `bash`, `view` → `read`, `str-replace-editor` → `edit`, `save-file` → `write`, `grep-search` → `grep`. Old names still match in hooks for now. The table below is the 0.x list.
+
 **[live-verified st3ve, table corrected]** `auggie tools list` is a real, working, no-auth-required command (`npm install -g @augmentcode/auggie`, no login needed to list — only warns about missing MCP server config). It returned this authoritative list of 20 built-in tools, which is materially different from the doc-sourced guess previously in this row — in particular there is **no tool literally named `terminal`, `read`, or `edit`**:
 
 | Native tool | Type | Notes |
@@ -413,7 +419,7 @@ Docs describe categories rather than exhaustive tool ids; individual `read_file`
 | Native tool | Type | Notes |
 |---|---|---|
 | `read_file` / `write_file` | `file_read` / `file_write` | rootDirectory-scoped — [live-verified st3ve] |
-| edit tool | `file_write` | ❓ corrected — `edit_file` was **not** found anywhere in the installed package; a bundled chunk file is literally named `edit-ITMZYFKA.js` and contains only the bare string `"edit"` as the operative tool-ish identifier, suggesting the real name may just be `edit`, not `edit_file`. Not confirmed with full certainty (schema-level `name` field wasn't isolated), so treat as a lead, not a final answer |
+| `edit` | `file_write` | name confirmed in source 2026-12-22. Earlier bundle check: `edit_file` was **not** found anywhere in the installed package; a bundled chunk file is literally named `edit-ITMZYFKA.js` and contains only the bare string `"edit"` as the operative tool-ish identifier, which matches |
 | `read_many_files` | `file_read` | [live-verified st3ve] |
 | `run_shell_command` | `shell` | [live-verified st3ve] |
 | `web_fetch` | `network` | fetches + processes with a model — [live-verified st3ve] |
@@ -447,15 +453,15 @@ Two naming generations coexist: the classic XML-style extension tools, and the n
 
 | Native tool (classic) | SDK equivalent | Type | Notes |
 |---|---|---|---|
-| `execute_command` | `bash` | `shell` | |
+| `execute_command` | `run_commands` | `shell` | |
 | `read_file` | `read_files` | `file_read` | |
 | `write_to_file` | `apply_patch` | `file_write` | create/overwrite |
 | `replace_in_file` | `apply_patch` | `file_write` | diff-style edit — docs say `apply_patch` supersedes both classic write tools |
 | — | `editor` | `file_write` | SDK-only; no documented classic equivalent |
-| `search_files` | `search` | `other:search` | regex across files |
-| `list_files` | ❓ (`search`?) | `other:search` | |
+| `search_files` | `search_codebase` | `other:search` | regex across files |
+| `list_files` | ❓ | `other:search` | |
 | `list_code_definition_names` | ❓ | `other:search` | top-level symbol listing |
-| — | `fetch_web` | `network` | no classic XML equivalent documented |
+| — | `fetch_web_content` | `network` | no classic XML equivalent documented |
 | `use_mcp_tool` / `access_mcp_resource` | — | `other:mcp_passthrough` | |
 | `ask_followup_question` | `ask_question` | `other:elicitation` | |
 | `use_skill` | — | `other:skill_invoke` | |
@@ -571,8 +577,8 @@ The only agent here that publishes a generated tool-schema catalog (`en/referenc
 | `kilo-playwright_browser_navigate` / `_click` / `_type` / `_screenshot` / `_snapshot` | `other:browser` | |
 | `question` | `other:elicitation` | selectable response options |
 | `task` | `subagent_spawn` | |
-| `todowrite` / `todoread` | `other:todo` | |
-| `plan` | `other:planning` | |
+| `todowrite` | `other:todo` | |
+| `plan_exit` | `other:planning` | |
 | `skill` | `other:skill_invoke` | |
 | `agent_manager` | `other:session_meta` | VS Code sessions/worktrees |
 | `{server}_{tool}` | `other:mcp_passthrough` | single-underscore namespacing |
@@ -597,18 +603,20 @@ QM deliberately collapses the whole toolset into one `shell` event — everythin
 | `bash` | `shell` | ✅ PTY-based interactive by default; `--no-pty` disables |
 | `read` | `file_read` | ✅ also resolves 16 internal schemes (`pr://`, `issue://`, `agent://`, `skill://`, `ssh://`, …) through the same FS-shaped tool |
 | `write` | `file_write` | ✅ |
+| `edit`, `ast_edit` | `file_write` | in-place edits |
 | `grep` | `other:search` | ✅ also walks a diff like a directory |
+| `glob`, `find`, `ast_grep` | `other:search` | |
+| `eval` | `shell` | runs code |
+| `ask` | `other:elicitation` | |
 | `todo` | `other:todo` | ✅ |
 | `task` | `subagent_spawn` | parallel fan-out, optionally workspace-isolated |
 | `web_search` | `network` | one query across configured providers, returns answer plus citations |
 | `learn` | `memory` | capture a reusable lesson; can promote it into a managed skill |
 | `manage_skill` | `other:skill_invoke` | create/update/delete an isolated managed skill |
-| `orchestrate` | `subagent_spawn` | parallel subagents with per-phase verification |
-| `workflowz` | `subagent_spawn` | deterministic multi-subagent workflow over `task` |
 | LSP ops (14) | `other:lsp` | disabled together with `--no-lsp` |
 | DAP ops (28) | `other:debug` | debug-adapter operations — **unique to omp in this repo** |
 
-❓ The README advertises 31 built-in tools but publishes no closed table; the 11 named above plus the LSP/DAP families are what is documented. `--tools=<list>` allowlists, `--no-tools` disables all built-ins.
+The closed list (30 names on 2026-12-22) is `packages/coding-agent/src/tools/builtin-names.ts`; the table covers the main ones. `orchestrate` and `workflowz`, listed here earlier, are not tool names. `--tools=<list>` allowlists, `--no-tools` disables all built-ins.
 
 ## Codewhale — adapter: ❌
 
@@ -621,7 +629,7 @@ QM deliberately collapses the whole toolset into one `shell` event — everythin
 
 ❓ **Two spellings for the shell tool.** The hooks documentation gates on `exec_shell`; the live stream-json run reported `bash`. A normalizer should accept both until a canonical tool table is published — and a hook condition written as `{ type = "tool_name", name = "exec_shell" }` may not match what the engine actually emits.
 
-Note for adapter authors: Codewhale hooks fire **only in the interactive TUI**. `codewhale exec`, the CLI dispatcher, app-server, and ACP fire nothing, so a hook-based adapter gets zero coverage of the headless path.
+Note for adapter authors: the full event set fires only in the interactive TUI. `codewhale exec` needs `--hooks`, and then fires only `tool_call_before` (root agent) and `shell_env`; Runtime API threads fire those plus `tool_call_after` and `on_error`.
 
 ## Reasonix — adapter: ❌
 
@@ -648,12 +656,15 @@ Permission rules are Claude-Code-shaped (`Tool` / `Tool(specifier)`, e.g. `Bash(
 
 | Native tool | Type | Notes |
 |---|---|---|
-| `exec` | `shell` | ✅ |
-| `exec_command` | `shell` | ✅ command form |
-| `apply_patch` | `file_write` | ✅ patch/diff apply |
+| `bash` | `shell` | default mode (source, 2026-12-22) |
+| `read` | `file_read` | default mode |
+| `write` / `edit` | `file_write` | default mode |
+| `glob` / `grep` | `other:search` | default mode |
+| `exec` / `exec_command` | `shell` | ✅ Codex mode |
+| `apply_patch` | `file_write` | ✅ Codex mode |
 | MCP server tools | `other:mcp_passthrough` | OAuth-capable servers via `mimo mcp auth` |
 
-❓ No enumerated tool table is published. Notably, a five-part task (list dir, grep, read, write, shell) emitted **only these three names** — MiMo routes file reads and searches through shell execution and performs writes through `apply_patch`, rather than exposing distinct `read`/`grep` tools. There is no `file_read` event to gate; reads surface as `shell`.
+The September live run emitted only `exec`, `exec_command` and `apply_patch`. On current `main` that toolset is **Codex mode**, which is opt-in (`MIMOCODE_CODEX_MODE=true` or a `codex` session harness). In that mode there is no `file_read` event to gate, because reads surface as `shell`. An adapter should handle both modes.
 
 ## Prime Agent — adapter: ❌
 
@@ -667,7 +678,7 @@ For an interception layer this means:
 
 - there is no `file_write`, `file_read`, `network`, or `subagent_spawn` event to gate;
 - the entire signal lives in the **code string** passed to `ipython`, which must be parsed (not pattern-matched on a tool name) to recover intent;
-- tool-name allowlisting is effectively inert — `-t/--tools ipython` permits everything.
+- tool-name allowlisting is effectively inert, because allowing `ipython` permits everything.
 
 This is the same inversion as QM (which collapses everything into `execute`), but at the language level rather than the CLI level, and it is harder: a shell command string is far easier to classify than arbitrary Python. Pair it with the vendor's own warning that the worker/kernel processes are **not** a security sandbox.
 
@@ -680,8 +691,9 @@ This is the same inversion as QM (which collapses everything into `execute`), bu
 | `bash` | `shell` | ✅ |
 | `read` | `file_read` | ✅ |
 | `write` | `file_write` | ✅ |
+| `edit` | `file_write` | in source, not seen in the live run |
 
-The minimal Pi-lineage core — the same three primitives as omp without the `grep`/`todo`/`task` layer. ❓ No MCP surface exists in 0.4.2, so there is no `other:mcp_passthrough` row.
+The minimal Pi-lineage core — the same primitives as omp without the `grep`/`todo`/`task` layer. ❓ No MCP surface exists in 0.4.2, so there is no `other:mcp_passthrough` row.
 
 ⚠️ Session records carry both `"name"` and `"toolName"` spellings for the same call; a normalizer should read either.
 
@@ -718,7 +730,7 @@ Counted mechanically from the sections above — how many of the 34 agents have 
 | `other:review` (code review / design feedback) | **1** — Amp |
 | `other:workflow` (workflow engine) | **1** — DeepSeek Harness |
 
-`other:search` and `other:todo` are the strongest candidates for promotion to first-class canonical types — they show up in 24 and 18 of the 41 agents respectively and currently get flattened into the catch-all bucket. `other:mcp_passthrough` is a close third, but it's a passthrough wrapper rather than a distinct action, so it arguably belongs as a *flag* on the inner tool's event rather than a type of its own.
+`other:search` and `other:todo` are the strongest candidates for promotion to first-class canonical types — they show up in 24 and 18 of the agents counted above and currently get flattened into the catch-all bucket. `other:mcp_passthrough` is a close third, but it's a passthrough wrapper rather than a distinct action, so it arguably belongs as a *flag* on the inner tool's event rather than a type of its own.
 
 Counts exclude agents whose docs publish no enumerated tool list at all (OpenCode, Trae/Trae CN, Pi Agent), so a bucket's real reach is a floor, not a ceiling. The six agents added 2026-09-10 (Codewhale, Reasonix, oh-my-pi, MiMo Code, Prime Agent, Tau) contribute observed-live names rather than published tables, so their rows are a floor too — a task that never needed a given tool never revealed its name.
 

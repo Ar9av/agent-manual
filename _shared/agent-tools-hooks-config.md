@@ -45,9 +45,10 @@ Comprehensive per-agent reference. All data sourced from official documentation 
 | `SessionStart` | Session begins or resumes | ❌ | |
 | `Setup` | `--init-only` / maintenance flag | ❌ | |
 | `UserPromptSubmit` | User submits a prompt, before processing | ✅ exit 2 erases prompt | 30 s timeout override |
-| `UserPromptExpansion` | User-typed slash command expands into prompt | ✅ | 30 s timeout override |
+| `UserPromptExpansion` | User-typed slash command expands into prompt | ✅ | No timeout override (600 s default) |
+| `PreSkillShellCommand` | Before a skill's injected shell command runs | ✅ | These commands do not fire `PreToolUse` |
 | `PreToolUse` | Before every tool call | ✅ | |
-| `PermissionRequest` | Permission dialog triggered | ✅ exit 2 denies | |
+| `PermissionRequest` | Permission dialog triggered | ✅ via `decision` object | Exit 2 is not read as a decision |
 | `PermissionDenied` | Tool denied by auto-mode classifier | ❌ | Use JSON `retry: true` instead |
 | `PostToolUse` | After tool call succeeds | ❌ | Tool already ran |
 | `PostToolUseFailure` | After tool call fails | ❌ | |
@@ -60,15 +61,19 @@ Comprehensive per-agent reference. All data sourced from official documentation 
 | `TaskCompleted` | Task marked completed | ✅ | |
 | `Stop` | Claude finishes a turn | ✅ continues conversation | |
 | `StopFailure` | Turn ends due to API error | ❌ | Output/exit code ignored |
+| `Interrupt` | An interrupt ends the main conversation's turn | ❌ | 30 s timeout override |
 | `TeammateIdle` | Agent-team teammate about to go idle | ✅ | |
 | `InstructionsLoaded` | `CLAUDE.md` or `.claude/rules/*.md` loaded | ❌ | Exit code ignored |
 | `ConfigChange` | Config file changes during session | ✅ | Except `policy_settings` |
 | `CwdChanged` | Working directory changes | ❌ | |
+| `DirectoryAdded` | Working directory added mid-session | ❌ | |
 | `FileChanged` | Watched file changes on disk | ❌ | |
 | `WorktreeCreate` | Worktree created | ✅ any non-zero fails creation | |
-| `WorktreeRemove` | Worktree removed | ❌ | |
+| `WorktreeRemove` | Worktree removed | ✅ any non-zero fails removal if the directory still exists | |
 | `PreCompact` | Before context compaction | ✅ | |
 | `PostCompact` | After context compaction completes | ❌ | |
+| `PreModelSwitch` | Before a requested model switch | ✅ | 30 s timeout override |
+| `PostModelSwitch` | After the session's model changes | ❌ | 30 s timeout override |
 | `Elicitation` | MCP server requests user input | ✅ exit 2 denies | |
 | `ElicitationResult` | User responds to MCP elicitation | ✅ becomes decline | |
 | `SessionEnd` | Session terminates | ❌ | |
@@ -79,7 +84,7 @@ Comprehensive per-agent reference. All data sourced from official documentation 
 **Stop/SubagentStop add:** `stop_hook_active`
 **PreCompact adds:** `trigger`, `custom_instructions`
 
-**Hook types:** `command`, `http`, `prompt`, `agent`
+**Hook types:** `command`, `http`, `mcp_tool`, `prompt`, `agent`
 **Async hooks:** Add `"async": true` to run without blocking
 **Exit codes:** `0` = continue | `2` = block (stderr to Claude) | other = warning
 
@@ -147,8 +152,7 @@ Comprehensive per-agent reference. All data sourced from official documentation 
 | Tool | Description |
 |------|-------------|
 | `shell` | Execute shell commands |
-| `read_file` | Read file contents |
-| `write_file` | Create/modify files |
+| `read_file` / `write_file` | ❓ no handler with these names found in current source (2026-12-22); files are read through the shell and changed with `apply_patch` |
 | `apply_patch` | Apply unified diffs |
 | `exec_command` | Long-lived PTY / interactive REPL |
 | `write_stdin` | Feed stdin to existing exec_command session |
@@ -186,7 +190,7 @@ Comprehensive per-agent reference. All data sourced from official documentation 
   "suppressOutput": boolean
 }
 ```
-`PreToolUse` denies with the **nested** shape `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` (legacy `{"decision":"block","reason":"..."}` is still accepted), and rewrites input with `hookSpecificOutput.updatedInput`. `permissionDecision:"ask"`, `decision:"approve"`, `continue:false`, `stopReason` and `suppressOutput` are parsed but **not supported** on PreToolUse: the hook is marked failed and the tool call continues. Errors and timeouts fail open. Codex now documents 14 events (adds `SessionEnd`, `PreModelRequest`, `PostModelRequest`, `Interrupt`); see [`tools/codex/`](../tools/codex/). [official: https://learn.chatgpt.com/docs/hooks, fetched 2026-12-15]
+`PreToolUse` denies with the **nested** shape `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` (legacy `{"decision":"block","reason":"..."}` is still accepted), and rewrites input with `hookSpecificOutput.updatedInput`. `permissionDecision:"ask"`, `decision:"approve"`, `continue:false`, `stopReason` and `suppressOutput` are parsed but **not supported** on PreToolUse: the hook is marked failed and the tool call continues. Errors and timeouts fail open by default; source for 0.180.0 also accepts `onFailure: "block"` on synchronous blocking hooks (not in the docs we fetched). Codex now documents 14 events (adds `SessionEnd`, `PreModelRequest`, `PostModelRequest`, `Interrupt`); see [`tools/codex/`](../tools/codex/). [official: https://learn.chatgpt.com/docs/hooks, fetched 2026-12-15]
 
 ### Hook Config Format (TOML)
 ```toml
@@ -256,7 +260,7 @@ statusMessage = "optional UI text"
 
 **Input format:** JSON via stdin
 **Universal stdin fields:** `session_id`, `transcript_path`, `cwd`, `hook_event_name`, `timestamp`
-**Exit codes:** `0` = success | `2` = immediate block | other = warning, continues
+**Exit codes (docs):** `0` = success | `2` = immediate block | other = warning, continues. **Source differs:** plain-text output with any code except `0` and `1` denies, and exit 2 with no output is no decision; see [`tools/gemini-cli/`](../tools/gemini-cli/)
 
 **stdout response:**
 ```json
@@ -301,7 +305,7 @@ statusMessage = "optional UI text"
 
 ## Kiro IDE / CLI
 
-**Vendor:** Kiro.dev | **Config format:** YAML | **Instruction file:** `.kiro/steering/*.md`
+**Vendor:** Kiro.dev | **Config format:** JSON (hooks, agents, MCP) | **Instruction file:** `.kiro/steering/*.md`
 **Sources:** https://kiro.dev/docs/cli/hooks/ [official] · https://kiro.dev/docs/hooks/types/ [official] · https://kiro.dev/docs/cli/reference/built-in-tools/ [official] · https://kiro.dev/docs/steering/ [official]
 
 ### Config Files
@@ -311,8 +315,9 @@ statusMessage = "optional UI text"
 | `.kiro/config.yaml` | Project |
 | `.kiro/steering/*.md` | Workspace steering (Markdown + frontmatter) |
 | `~/.kiro/steering/*.md` | Global steering |
-| `.kiro/hooks.yaml` | IDE hook definitions |
-| `.kiro/agents/*.yaml` | Custom CLI agent definitions |
+| `.kiro/hooks/*.json` / `~/.kiro/hooks/*.json` | Standalone hook files (CLI V3; the project path also serves the IDE) |
+| `.kiro/agents/*.json` | Custom CLI agent definitions (2.x hooks live here) |
+| `.kiro/settings/mcp.json` / `~/.kiro/settings/mcp.json` | MCP servers |
 
 **Steering frontmatter fields:** `inclusion` (always/auto/conditional/manual), `fileMatchPattern`, `name`, `description`
 
@@ -339,13 +344,19 @@ statusMessage = "optional UI text"
 | `subagent` | Spawn specialized subagents in parallel |
 
 ### Hook Events — CLI
-| Event | When | Can Block | Stdin fields |
-|-------|------|-----------|-------------|
-| `AgentSpawn` | Agent activated | ❌ | `hook_event_name`, `cwd`, `session_id` |
-| `UserPromptSubmit` | User submits prompt | ❌ (output → context) | + `prompt` |
-| `PreToolUse` | Before tool execution | ✅ exit 2 | + `tool_name`, `tool_input` |
-| `PostToolUse` | After tool execution | ❌ | + `tool_name`, `tool_input`, `tool_response` |
-| `Stop` | Agent finishes response | ❌ | `cwd`, `session_id` |
+CLI V3 uses the PascalCase triggers below in standalone JSON files. The legacy 2.x agent-JSON format has only `agentSpawn`, `userPromptSubmit` (cannot block), `preToolUse`, `postToolUse` and `stop`.
+
+| Event (V3) | When | Can Block |
+|-------|------|-----------|
+| `SessionStart` (alias `agentSpawn`) | New session | ❌ (adds context) |
+| `UserPromptSubmit` | User submits prompt | ✅ exit 2 |
+| `PreToolUse` | Before tool execution | ✅ exit 2 |
+| `PermissionRequest` | Before a permission prompt (CLI 3.4.0+) | ✅ exit 2 denies |
+| `PostToolUse` | After tool execution | ⚠️ `block` only gives feedback |
+| `Stop` | Agent finishes its turn | ✅ `{"decision":"block"}` continues the session |
+| `SubagentStop` | Subagent finishes a turn | ✅ sends it one more turn |
+| `PreCompact` / `PostCompact` | Around compaction (CLI 3.1.0+) | ✅ exit 2 cancels / ❌ |
+| `SessionEnd` | Session torn down | ❌ |
 
 **Tool matchers:** internal tool names (`fs_read`, `fs_write`, `execute_bash`, `use_aws`), categories (`@builtin`, `@mcp`), or glob patterns. In the V3 format, match the `shell` category, which works in both formats (`execute_bash` / `execute_cmd` are aliases). See [`tools/kiro/`](../tools/kiro/), re-checked 2026-12-15.
 
@@ -367,15 +378,8 @@ statusMessage = "optional UI text"
 **Shell hook exit codes:** `0` = stdout → context | non-zero = stderr → agent (blocks for PreToolUse/PromptSubmit)
 **Timeout:** default 60s (set 0 to disable)
 
-### Hook Config Format (YAML)
-```yaml
-hooks:
-  PreToolUse:
-    - matcher: "shell"
-      command: ~/.kiro/hooks/validate.sh
-  AgentSpawn:
-    - command: ~/.kiro/hooks/setup.sh
-```
+### Hook Config Format (JSON)
+`.kiro/hooks/*.json`: `"version": "v1"` plus a `hooks` array; see [`tools/kiro/`](../tools/kiro/) for the full schema and an example.
 
 ### Skills
 - Location: `~/.kiro/skills/*/SKILL.md`
@@ -393,7 +397,7 @@ hooks:
 | `~/.kimi-code/config.toml` | Global | Agent settings, model, hooks |
 | `~/.kimi-code/tui.toml` | Global | TUI/UI preferences |
 | `~/.kimi-code/mcp.json` | Global | MCP server declarations |
-| `.kimi-code/config.toml` | Project | Project-level overrides |
+| `.kimi-code/local.toml` | Project | Project-level overrides (trusted workspaces; no hooks) |
 | `.kimi-code/mcp.json` | Project | Project-local MCP servers |
 
 Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes without restart.
@@ -403,18 +407,15 @@ Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes
 |------|-------------|
 | `Agent` | Launch subagents (`coder`, `explore`, `plan` types) |
 | `AskUserQuestion` | Collect user input via structured questions |
-| `SetTodoList` | Task progress tracking |
-| `Shell` | Execute shell commands (requires approval) |
-| `ReadFile` | Read text file (up to 1000 lines/op) |
+| `Bash` | Execute shell commands (requires approval) |
+| `Read` | Read text file |
 | `ReadMediaFile` | Read images or videos (up to 100MB) |
 | `Glob` | Pattern-based file search |
 | `Grep` | Regex content search |
-| `WriteFile` | Create or overwrite files |
-| `StrReplaceFile` | Edit via string replacement |
-| `SearchWeb` | Web search |
+| `Write` | Create or overwrite files |
+| `Edit` | Edit via string replacement |
+| `WebSearch` | Web search |
 | `FetchURL` | Retrieve webpage content |
-| `Think` | Record reasoning process |
-| `SendDMail` | Send delayed messages (checkpoint scenarios) |
 | `EnterPlanMode` | Initiate planning mode |
 | `ExitPlanMode` | Submit plan for user approval |
 | `TaskList` | List background tasks in session |
@@ -431,7 +432,7 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 | `PostToolUse` | After tool succeeds | ❌ | + `tool_output` |
 | `PostToolUseFailure` | After tool fails | ❌ | + `error` |
 | `UserPromptSubmit` | Before user input processed; text appended to context | ✅ blocks model call for turn | `prompt` |
-| `Stop` | Agent turn ends | ✅ via stdout JSON | `stop_hook_active` |
+| `Stop` | Agent turn ends | ✅ exit 2, or the nested deny shape | `stop_hook_active` |
 | `StopFailure` | Turn ends due to error | ❌ | `error_type`, `error_message` |
 | `SessionStart` | Session created or resumed | ❌ | `source` (startup/resume) |
 | `SessionEnd` | Session closed | ❌ | `reason` |
@@ -446,7 +447,7 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 
 **Exit codes:** `0` = allow (stdout → context if non-empty) | `2` = block (stderr → LLM) | other = allow silently (stderr logged)
 **Fail-open policy:** hook failures do not interrupt workflows.
-**Stop blocking:** uses structured JSON stdout, not exit code 2.
+**Stop blocking:** same contract as `PreToolUse` (exit 2 + stderr, or nested `permissionDecision:"deny"`). A top-level `{"decision":"block"}` is not read (source, 2026-12-22).
 
 ### Skills
 - Location: `~/.kimi-code/skills/*/SKILL.md` (global), `.kimi-code/skills/*/SKILL.md` (project)
@@ -575,20 +576,22 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 | Category | Tools |
 |----------|-------|
 | Files | `read_file`, `write_file`, `search_files`, `patch` |
-| Shell | `terminal`, `process` |
+| Shell | `terminal`, `process_manage` |
 | Web | `web_search`, `web_extract`, `x_search` |
-| Browser | `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_vision`, `browser_cdp`, `browser_console`, `browser_dialog`, `browser_get_images` |
+| Browser | `browser_exec`, `browser_cdp`, `browser_dialog`, `browser_vault` |
 | Code | `execute_code` |
 | Media | `image_generate`, `video_generate`, `video_analyze`, `text_to_speech`, `vision_analyze` |
-| Agent | `delegate_task`, `clarify`, `todo`, `session_search`, `skill_manage`, `skills_list` |
-| Memory | `memory`, `cronjob` |
-| Messaging | `send_message`, `discord`, `discord_admin`, `feishu_doc_read`, `feishu_drive_*` |
+| Agent | `delegate_task`, `clarify`, `todo_list`, `session_search`, `skill_manage`, `skills_list` |
+| Memory | `memory`, `cronjob_manage` |
+| Messaging | `discord`, `discord_admin`, `feishu_doc_read`, `feishu_drive_*` |
 | Home | `ha_call_service`, `ha_get_state`, `ha_list_entities`, `ha_list_services` |
 | Desktop | `computer_use` |
 | Music | `spotify_*` (7 tools) |
 | Project | `kanban_*` (9 tools) |
 | LLM | `mixture_of_agents` |
 | AI | `yb_*` (5 Yuanbao tools) |
+
+Names follow `tools/toolsets.py` on 2026-12-22. ❓ `ha_*`, `spotify_*`, `yb_*`, `feishu_*` and `mixture_of_agents` are not in that static list; plugins may still register them.
 
 ### Hook Events
 
@@ -599,7 +602,7 @@ The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `
 |-------|------|-----------|--------|
 | `pre_tool_call` | Before tool execution | ✅ | `{"action": "block", "message": str}` |
 | `post_tool_call` | After tool returns | ❌ | ignored |
-| `pre_llm_call` | Before tool-calling loop starts | ❌ | `{"context": str}` injects into message |
+| `pre_llm_call` | Before tool-calling loop starts | ✅ | `{"context": str}` injects into message; `{"action": "block", "message": str}` ends the turn before any model request |
 | `post_llm_call` | After tool loop completes | ❌ | ignored |
 | `on_session_start` | First turn of session | ❌ | ignored |
 | `on_session_end` | Conversation end | ❌ | ignored |
@@ -630,7 +633,7 @@ hooks_auto_accept: false   # or --accept-hooks flag / HERMES_ACCEPT_HOOKS=1
 
 **Shell hook stdout JSON:** `{"decision": "block", "reason": "..."}` to block | `{"context": "..."}` to inject | `{}` = no-op
 
-**Security:** Each unique `(event, command)` pair prompts for approval on first run; persisted to `~/.hermes/shell-hooks-allowlist.json` by hash.
+**Security:** Each unique `(event, command)` pair prompts for approval on first run; persisted to `~/.hermes/shell-hooks-allowlist.json`, keyed on the exact command string.
 
 ### Skills
 - Location: `~/.hermes/skills/*/SKILL.md`
@@ -640,14 +643,13 @@ hooks_auto_accept: false   # or --accept-hooks flag / HERMES_ACCEPT_HOOKS=1
 
 ## OpenClaw
 
-**Vendor:** OpenClaw (community) | **Config format:** YAML | **Instruction file:** `AGENTS.md` (or `.agents/` or `packages/*/AGENTS.md`)
+**Vendor:** OpenClaw (community) | **Config format:** JSON5 | **Instruction file:** `AGENTS.md` (or `.agents/` or `packages/*/AGENTS.md`)
 **Sources:** https://docs.openclaw.ai/automation/hooks [official] · https://docs.openclaw.ai/tools/apply-patch [official] · https://docs.openclaw.ai/plugins/hooks [official]
 
 ### Config Files
 | File | Scope | Purpose |
 |------|-------|---------|
-| `~/.openclaw/config.yaml` | Global | User settings |
-| `config.yaml` | Project | Project overrides |
+| `~/.openclaw/openclaw.json` | Global | User settings (JSON5), including `mcp.servers` |
 | `~/.openclaw/hooks/` | Global | Managed hook definitions shared across workspaces |
 | `<workspace>/hooks/` | Project | Workspace-level hook overrides |
 
@@ -658,7 +660,6 @@ hooks_auto_accept: false   # or --accept-hooks flag / HERMES_ACCEPT_HOOKS=1
 | `read` | `path` | Retrieve raw contents of files (text/images) |
 | `write` | `path`, `content` | Write or overwrite files in the workspace |
 | `edit` | `path`, `edits` | Apply targeted edits to a file |
-| `search` | `query`, `glob` | Find symbols and matches using ripgrep |
 | `web_fetch` | `url` | Retrieve HTML/Markdown from remote pages |
 | `apply_patch` | `input` | Apply multi-file diff patches via unified patch block |
 
@@ -696,7 +697,7 @@ OpenClaw has two distinct hook surfaces:
 | `agent:bootstrap` | Before workspace bootstrap | Mutable `bootstrapFiles` array |
 | `gateway:startup` | Gateway processes start up | |
 | `gateway:shutdown` | Gateway shutdown begins | `reason`, `restartExpectedMs` |
-| `gateway:pre-restart` | Before scheduled restart | Bounded drain budget (10s limit) |
+| `gateway:pre-restart` | Before scheduled restart | Waits up to 1 more second after `gateway:shutdown`'s 1 second |
 | `message:received` | Inbound message arrives | `from`, `content`, `channelId`, `metadata` |
 | `message:transcribed` | Audio transcription done | `transcript`, `mediaPath` |
 | `message:preprocessed` | Media/link preprocessed | Final enriched `bodyForAgent` |
@@ -711,7 +712,7 @@ OpenClaw has two distinct hook surfaces:
 | `after_tool_call` | After tool completes execution | ❌ No | Inspect tool outputs/results |
 | `tool_result_persist` | Before tool result is written to transcript | ❌ No | Synchronously transform outputs before log |
 | `before_agent_reply` | Before the LLM generation call | ✅ Yes | Can return synthetic reply or silence turn entirely |
-| `before_agent_finalize` | Agent finishes reasoning turn | ✅ Yes | Can inspect messages and request extra pass |
+| `before_agent_finalize` | Agent finishes reasoning turn | ❌ No | Can inspect messages and request another model pass; no veto |
 | `agent_end` | Final turn completed | ❌ No | Inspect final message lists and metadata |
 | `before_compaction` | Before context compaction begins | ❌ No | Observe compaction trigger and token counts |
 | `after_compaction` | After compaction completes | ❌ No | Inspect compacted summaries |
@@ -730,16 +731,19 @@ OpenClaw has two distinct hook surfaces:
 - **Message Outbound (`message_sending`):** Returning `{ cancel: true }` immediately suppresses and cancels message delivery.
 
 ### Hook Config Format
-Internal hooks are enabled via YAML config:
-```yaml
-hooks:
-  internal:
-    enabled: true
-    entries:
-      session-memory:
-        enabled: true
-      command-logger:
-        enabled: false
+Internal hooks are enabled in `openclaw.json` (JSON5):
+```json5
+{
+  hooks: {
+    internal: {
+      enabled: true,
+      entries: {
+        "session-memory": { enabled: true },
+        "command-logger": { enabled: false },
+      },
+    },
+  },
+}
 ```
 Plugin hooks are registered programmatically via the Plugin SDK.
 
@@ -772,7 +776,6 @@ Plugin hooks are registered programmatically via the Plugin SDK.
 | `~/.cursor/hooks.json` | Global hooks |
 | `.cursor/hooks.json` | Project hooks |
 | `.cursor/rules/*.mdc` | Project rules (primary) |
-| `.cursor/rules/*.md` | Project rules (no frontmatter) |
 | `.cursorrules` | Legacy (ignored in Agent mode) |
 | `AGENTS.md` | Universal agent instructions |
 
@@ -868,21 +871,23 @@ Plugin hooks are registered programmatically via the Plugin SDK.
 
 Also reads: `AGENTS.md`, `AGENT.md`, `CLAUDE.md`, `.cursor/rules/*.md`, `.windsurf/rules/*.md`
 
-### Hook Events (8 events — official)
+### Hook Events (10 events — official)
 | Event | When | Can Block |
 |-------|------|-----------|
 | `PreToolUse` | Before tool call | ✅ exit 2 or `{"decision":"block"}` |
 | `PostToolUse` | After tool completes | ❌ |
 | `PermissionRequest` | Permission decision needed | ✅ |
-| `UserPromptSubmit` | User submits a message | ❌ |
+| `UserPromptSubmit` | User submits a message | ❓ (docs describe only adding context) |
 | `Stop` | Agent wants to stop | ✅ |
-| `SessionStart` | Session begins | ❌ |
+| `SessionStart` | Session begins | ✅ locally (`block` refuses the session) |
+| `SessionTitle` | Generated title is ready | ❌ |
+| `PreCompact` | Before context compaction (CLI only) | ❓ |
 | `SessionEnd` | Session ends | ❌ |
 | `PostCompaction` | After context compaction; summary injected via stdin | ❌ |
 
 **Hook types:** `command` (shell) or `prompt` (LLM evaluation)
 **stdin:** JSON with `hook_event_name`, `tool_name`, `tool_input`
-**stdout:** `{"decision": "approve|block|deny", "reason": "..."}`
+**stdout:** `{"decision": "approve|block", "reason": "..."}` (`deny` is not documented)
 **Exit codes:** `0` = continue | `2` = block | other = error logged (fail-open)
 **Env:** `DEVIN_PROJECT_DIR` set to project root
 
@@ -911,7 +916,7 @@ Also reads: `AGENTS.md`, `AGENT.md`, `CLAUDE.md`, `.cursor/rules/*.md`, `.windsu
 model: claude-opus-4
 editor-model: claude-haiku-4-5
 auto-commits: true
-lint-cmd: "eslint --fix {files}"
+lint-cmd: "eslint --fix"
 test-cmd: "npm test"
 watch-files: true
 ```
@@ -926,7 +931,7 @@ watch-files: true
 Instead of tool-calling loops, Aider implements terminal slash commands:
 - `/add <file>`: Add files to chat session for editing
 - `/drop <file>`: Remove files from chat session
-- `/read <file>`: Load file as read-only context (uses prompt caching)
+- `/read-only <file>`: Load file as read-only context (uses prompt caching)
 - `/ls`: List repository files
 - `/diff`: Show active changes since last commit
 - `/commit`: Manually commit active changes to Git
@@ -971,7 +976,7 @@ Instead of tool-calling loops, Aider implements terminal slash commands:
 
 ## Trae / Trae CN
 
-**Vendor:** ByteDance | No native hook system
+**Vendor:** ByteDance | **Config format:** JSON (hooks, MCP) + Markdown rules
 **Sources:** https://docs.trae.ai/ide/agent [official] · https://docs.trae.ai/ide/rules [official] · https://github.com/bytedance/trae-agent [github]
 
 ### Config Files
@@ -980,8 +985,10 @@ Instead of tool-calling loops, Aider implements terminal slash commands:
 | `project_rules.md` | Project rules (Markdown) |
 | `user_rules.md` | User rules |
 | `.trae/mcp.json` | MCP servers |
+| `.trae/hooks.json` / `~/.trae/hooks.json` | Hooks (`"version": 1`) |
 
-**Extensibility:** Via MCP servers only. No native hook API.
+### Hook Events (6)
+`SessionStart` · `UserPromptSubmit` ✅ · `PreToolUse` ✅ · `PostToolUse` · `Stop` ✅ · `Notification`. Deny with exit 2, or nested `hookSpecificOutput.permissionDecision` on `PreToolUse`. Other exit codes fail open; `timeout` is in seconds (default 30). Hooks must be enabled in the IDE settings. Whether **Trae CN** ships them is ❓. See [`tools/trae/`](../tools/trae/).
 
 ### Skills
 - Trae: `~/.trae/skills/*/SKILL.md`
@@ -1024,7 +1031,7 @@ Antigravity supports three categories of lifecycle hooks:
 - **Decide** (Read-Only, Blocking)
 - **Transform** (Modifying, Blocking)
 
-Execution order is strictly enforced: **Decide → Transform → Inspect** to prevent TOCTOU vulnerabilities.
+Execution order: **Decide → (tool runs) → Inspect**. ❓ The tool page finds the Transform step conditional and only community-sourced; don't rely on a fixed Transform stage.
 
 | Event | When | Can Block | Notes |
 |-------|------|-----------|-------|
@@ -1069,7 +1076,7 @@ Execution order is strictly enforced: **Decide → Transform → Inspect** to pr
 ```
 
 ### Skills
-- Global: `~/.agents/skills/`
+- Global: `~/.gemini/skills/`
 - Project: `.agents/skills/`
 - Uses standard Markdown format with YAML frontmatter. Windows uses PowerShell.
 
@@ -1088,7 +1095,7 @@ Execution order is strictly enforced: **Decide → Transform → Inspect** to pr
 | `.github/copilot/settings.json` | Inline hooks + settings |
 | `~/.copilot/settings.json` | Global settings |
 
-### Hook Events (12 events — official)
+### Hook Events (14 events — official)
 | Event | When | Can Block |
 |-------|------|-----------|
 | `preToolUse` | Before tool — can allow/deny/mutate args | ✅ |
@@ -1101,6 +1108,7 @@ Execution order is strictly enforced: **Decide → Transform → Inspect** to pr
 | `sessionStart` | Session start — can inject `additionalContext` | ❌ |
 | `sessionEnd` | Session end | ❌ |
 | `userPromptSubmitted` | After user input received | ❌ |
+| `userPromptTransformed` | After the runtime rewrites the prompt into model-facing content (mutation only) | ❌ |
 | `preCompact` | Before context compaction | ❌ |
 | `notification` | On notification delivery | ❌ |
 | `errorOccurred` | When an error occurs during agent execution; notification-only, no output processed | ❌ |
@@ -1181,20 +1189,20 @@ Specialized top-level hook keys (alongside event handlers):
 | File / Directory | Scope | Purpose |
 |---|---|---|
 | `~/.cline/data/settings/global-settings.json` | Global | General settings |
-| `~/.cline/mcp.json` | Global (CLI) | MCP server config (CLI) |
-| `~/.cline/data/settings/cline_mcp_settings.json` | Global | MCP server config (extension) |
+| `~/.cline/data/settings/cline_mcp_settings.json` | Global | MCP server config (CLI and extension; `CLINE_MCP_SETTINGS_PATH` overrides) |
 
-### Hook Events (Unix-only, off by default)
+### Hook Events (docs: Unix-only, off by default)
 | Event | When | Can Block |
 |-------|------|-----------|
 | `TaskStart` | New task starts | ✅ (`cancel: true`) |
-| `TaskResume` | Task resumed | ✅ |
+| `TaskResume` | Task resumed | CLI/SDK only; not wired in the VS Code extension |
 | `TaskCancel` | Task cancelled | ❌ |
-| `TaskComplete` | Task marked complete | ✅ ❓ ("coming soon" per source README) |
-| `UserPromptSubmit` | Prompt submitted | ✅ |
-| `PreToolUse` | Before a tool executes | ✅ (cannot alter already-decided params) |
+| `TaskComplete` | Task marked complete | ❌ (runs after the task) |
+| `TaskError` / `SessionShutdown` | Task fails / session shuts down | ❌ (CLI/SDK only) |
+| `UserPromptSubmit` | Prompt submitted | ✅ in VS Code; ❌ in the CLI/SDK (output not collected) |
+| `PreToolUse` | Before a tool executes | ✅ `cancel: true`, which stops the **whole run**, not one call |
 | `PostToolUse` | After a tool completes | ❌ (informational) |
-| `PreCompact` | Before context compaction | ❓ ("coming soon") |
+| `PreCompact` | Before context compaction | Accepted file name, but not wired in any host (source, 2026-12-22) |
 
 Scripts live in `~/Documents/Cline/Hooks/<HookName>` (global) or `.clinerules/hooks/<HookName>` (project), named exactly after the event, executable, with a shebang line.
 
@@ -1234,7 +1242,7 @@ Scripts live in `~/Documents/Cline/Hooks/<HookName>` (global) or `.clinerules/ho
 
 **Vendor:** JetBrains s.r.o. | **Config format:** JSON | **Instruction file:** `.junie/AGENTS.md` (preferred), `.junie/guidelines.md` (legacy)
 **Sources:** https://junie.jetbrains.com/docs/ [official] · https://junie.jetbrains.com/docs/junie-cli.html [official]
-**Note:** doc-only pass, re-verified 2026-08-15 — not yet sandbox live-verified. Hooks are **confirmed CLI-only** (official docs state ACP and server hosts do not yet invoke any hooks; the IDE plugin docs never mention a hook system).
+**Note:** doc-only pass, re-verified 2026-08-15 — not yet sandbox live-verified. Hooks are **confirmed CLI-only** (TUI and batch run them; since December 2026 the ACP host also runs `SessionStart`, `PreToolUse` and `SessionEnd`; the IDE plugin docs never mention a hook system).
 
 ### Config Files
 | File | Scope | Purpose |
@@ -1247,13 +1255,15 @@ Scripts live in `~/Documents/Cline/Hooks/<HookName>` (global) or `.clinerules/ho
 ### Hook Events
 | Event | When | Can Block | Hosts |
 |-------|------|-----------|-------|
-| `SessionStart` | Session begins | ❌ | TUI, Batch |
+| `SessionStart` | Session begins | ❌ | TUI, Batch, ACP |
+| `ModelResolve` | Selecting a model for a workflow phase | ❌ | ❓ |
 | `UserPromptSubmit` | Prompt submitted | ✅ | TUI only |
-| `PreToolUse` | Before a tool executes | ✅ | TUI, Batch |
+| `PreToolUse` | Before a tool executes | ✅ | TUI, Batch, ACP |
+| `PostToolUse` | After a tool call succeeds | ❌ (feedback only) | TUI, Batch |
 | `PermissionRequest` | Permission dialog shown | ✅ | TUI, Batch |
-| `Stop` | Before task submission finalized | ✅ (`blockOnError`) | TUI, Batch |
+| `Stop` | Before task submission finalized | ✅ | TUI, Batch |
 | `StopFailure` | LLM/API call fails | ❌ | TUI, Batch |
-| `SessionEnd` | Session terminates | ❌ | TUI, Batch |
+| `SessionEnd` | Session terminates | ❌ | TUI, Batch, ACP |
 
 Project-local hook config is **ignored by default** for security — hooks must come from user-scope/global config.
 
@@ -1277,8 +1287,8 @@ Project-local hook config is **ignored by default** for security — hooks must 
 | Event | When | Can Block |
 |-------|------|-----------|
 | `SessionStart` / `SessionEnd` | Session lifecycle | ❌ |
-| `UserPromptSubmit` | Prompt submitted | ❌ |
-| `PreToolUse` | Tool about to run | ✅ (exit 2 denies) |
+| `UserPromptSubmit` | Prompt submitted | ✅ exit 2, or `{"decision":"block"}` |
+| `PreToolUse` | Tool about to run | ✅ exit 2, or `{"decision":"deny"}` |
 | `PostToolUse` / `PostToolUseFailure` | Tool call completes/fails | ❌ |
 | `PermissionDenied` | Permission system denies a tool call | ❌ |
 | `Stop` / `StopFailure` | Turn ends (normal/API error) | ❌ |
@@ -1303,7 +1313,7 @@ Managed via `/hooks` in the TUI; discovered from `~/.grok/hooks/`, project `.gro
 | `.muse/hooks.json` | Project | Project-scoped hook definitions |
 | `.agents/memory/MEMORY.md` + topic files | Project | Persistent project memory system |
 
-### Hook Events (12 confirmed)
+### Hook Events (17)
 | Event | Notes |
 |-------|-------|
 | `SessionStart` | |
@@ -1311,18 +1321,23 @@ Managed via `/hooks` in the TUI; discovered from `~/.grok/hooks/`, project `.gro
 | `PreToolUse` | |
 | `PermissionRequest` | |
 | `PostToolUse` | |
+| `PostToolUseFailure` | |
+| `PostToolBatch` | Can block the batch |
 | `PreLLMCall` | |
 | `PostLLMCall` | |
 | `PreCompact` | |
 | `PostCompact` | |
 | `SubagentStart` | |
 | `SubagentStop` | |
+| `Notification` | |
 | `Stop` | |
+| `StopFailure` | |
+| `SessionEnd` | Observational |
 
 JSON fixture shape: `{"event": ..., "stdin": {}}`. Loaded from `.muse/hooks.json` (project), `settings.json` → `hooks` block (user), or a `managed_hooks_path`-pointed file. `muse exec` exit codes: `0`/`1`/`2`/`130`/`143`.
 
 ### MCP
-Config in `~/.config/muse/settings.json` → `mcp_servers` block. Transports: `stdio`, `streamable_http` (no `sse`). Fields: `enabled`, `mode` (default `required`), `framing`.
+Config in `~/.config/muse/settings.json` → `mcp_servers` block (user) or `.mcp.json` (project). No server loads in an untrusted workspace. Transports: `stdio`, `streamable_http` (no `sse`). Fields: `enabled`, `mode` (default `required`), `framing`.
 
 ### Skills
 - Location: built-in, `$XDG_CONFIG_HOME/muse/skills` / `~/.agents/skills` (user), `<repo>/.agents/skills/<id>/SKILL.md` (project); also scans `.codex/skills`/`.claude/skills` for interop.
@@ -1331,7 +1346,7 @@ Config in `~/.config/muse/settings.json` → `mcp_servers` block. Transports: `s
 
 ## DeepSeek Harness
 
-**Vendor:** DeepSeek | **Config format:** YAML (Cordis profile → bundle → patch) | **Instruction file:** ❓ not confirmed
+**Vendor:** DeepSeek | **Config format:** YAML (Cordis profile → bundle → patch) | **Instruction file:** `AGENTS.md` (also `CLAUDE.md`)
 **Sources:** https://deepseek.com/harness/en/ [official] · https://github.com/deepseek-ai/deepseek-harness [github]
 **Note:** doc-only pass (2026-08-15) — v0.1 developer preview released 2026-08-13, only 2 days before this write-up; not sandbox live-verified.
 
@@ -1343,7 +1358,7 @@ Bridge plugins translate other tools' hook formats onto Cordis interception poin
 | Bridge | Source format | Coverage |
 |--------|---------------|----------|
 | `@deepseek-ai/dsh-hooks-claude-code` | Claude Code `hooks.json` | 7 of ~30 Claude Code events (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, ...) |
-| `@deepseek-ai/dsh-hooks-codex` | Codex-style hooks | ❓ event-mapping unconfirmed |
+| `@deepseek-ai/dsh-hooks-codex` | Codex-style hooks | 5 events: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` |
 
 ### MCP
 Via `@deepseek-ai/dsh-mcp-client` plugin (one plugin instance = one MCP server, mounted in `cordis.yml`). Transports: `stdio`, `streamable-http`.
@@ -1352,7 +1367,7 @@ Via `@deepseek-ai/dsh-mcp-client` plugin (one plugin instance = one MCP server, 
 
 ## jcode
 
-**Vendor:** Solo Systems (YC-backed) | **Config format:** TOML | **Instruction file:** ❓ not confirmed
+**Vendor:** Solo Systems (YC-backed) | **Config format:** TOML | **Instruction file:** `AGENTS.md` (also `CLAUDE.md`)
 **Sources:** https://jcode.sh [official] · https://jcode.sh/docs [official, several stub subpages] · https://github.com/1jehuang/jcode [github]
 **Note:** doc-only pass (2026-08-15) — not yet sandbox live-verified.
 
@@ -1369,7 +1384,10 @@ Via `@deepseek-ai/dsh-mcp-client` plugin (one plugin instance = one MCP server, 
 | `session_end` | Session closes normally | ❌ | Observer |
 | `turn_end` | Agent turn completes | ❌ | Observer |
 | `post_tool` | After every tool call | ❌ | Observer |
-| `pre_tool` | Before every tool call | ✅ (exit 2 blocks) | Gate (synchronous) |
+| `pre_tool` | Before every tool call | ✅ (exit 2, or exit 0 + deny JSON) | Gate (synchronous) |
+| `pre_tool_transform` | Before input is validated | ❌ (can replace the input) | Transformer (synchronous) |
+| `post_tool_feedback` | After every successful tool call | ❌ (stdout appended to the result) | Feedback (synchronous) |
+| `turn_start` | Agent turn starts | ❌ | Observer |
 
 Hooks run external commands directly (not through a shell), communicating via env vars + JSON payload. A separate **spawn hook** (`[terminal] spawn_hook`) controls headed-window placement only — it does not gate agent behavior.
 
@@ -1390,20 +1408,11 @@ Hooks run external commands directly (not through a shell), communicating via en
 Precedence: defaults → `config.json` → env vars → CLI flags; list fields append. `paseo reload` applies runtime-safe changes, `paseo daemon restart` for the rest.
 
 ### Hook Events (TypeScript plugins, `index.server.ts`)
-Registered with `server.on()` / `server.before()` on the daemon — **agent-lifecycle granularity, not per-tool-call**. Individual tool calls must still be intercepted with the underlying agent's own hooks.
+Registered with `server.addHook(name, handler)` (0.14+) on the daemon — **agent-lifecycle granularity, not per-tool-call**. Individual tool calls must still be intercepted with the underlying agent's own hooks. `server.on()` / `server.before()` and the eleven v0.8 names are deprecated, for removal after 2027-04-30.
 
-| Event | Kind | When | Can Block |
-|-------|------|------|-----------|
-| `agent.create` | before | Agent creation request | ✅ (throw; can rewrite config/env, not `cwd`) |
-| `agent.session_open` | before | Provider session opens | ✅ (throw; `env` only) |
-| `workspace.create` | before | Workspace creation request | ✅ (throw; whole request editable) |
-| `agent.created` | event | Ordinary creation finishes | ❌ |
-| `agent.turn_started` / `agent.turn_ended` | event | Live turn start / completion, failure, cancel | ❌ |
-| `agent.permission_requested` / `agent.permission_resolved` | event | Permission pending / answered | ❌ (answerable via SDK) |
-| `agent.archived` | event | Archive saved | ❌ |
-| `workspace.created` / `workspace.archived` | event | Workspace record created / archived | ❌ |
+The docs list 23 hooks: `.before` hooks mostly wait and can rewrite or refuse the request (throw), `.after` hooks notify. Unreleased `main` has 27, adding `agent.message.before` and three `access.*.before` gates. The full table is in [`tools/paseo/`](../tools/paseo/).
 
-Eleven hooks total. 30 s timeout aborts `context.signal`; a failing before hook fails the operation, a failing event handler is logged only. Plugin server code runs **unsandboxed as the daemon user**.
+Handlers have a 30 s timeout. Plugin server code runs **unsandboxed as the daemon user**.
 
 ### MCP
 Both directions. The daemon **serves** an orchestration catalog (`daemon.mcp.enabled`, default `true`; `injectIntoAgents`, default `false`) covering agents, workspaces, workspace scripts, terminals, schedules/heartbeats, profiles, providers, permissions, voice. Narrow it per provider with `agents.providers.<id>.paseoTools` (`enabled: false` or `disabledTools`). It also **injects** `mcpServers` into launched agents' own configs via config, profiles, or the `agent.create` hook.
@@ -1430,7 +1439,7 @@ No `PreToolUse`/`PostToolUse`-style event API. Interception is via:
 - **Approval is human-only by design** — kept out of the agent's self-API to block prompt-injection self-approval
 
 ### MCP
-First-class MCP client support, **admin-registered org-wide** (not per-user). Auth modes: `none`, `bearer`, `client-credentials`.
+First-class MCP client support, **admin-registered org-wide** (not per-user). Auth modes: `none`, `bearer`, `client-credentials`, `oauth-user`, `organization`.
 
 ---
 
@@ -1448,12 +1457,13 @@ First-class MCP client support, **admin-registered org-wide** (not per-user). Au
 | `~/.omp/agent/agent.db` | Global | Session/state store (SQLite) |
 | `~/.omp/logs/` | Global | Logs + `*-audit.json` audit sidecar |
 | `.omp/hooks/pre/*.ts` | Project | Hook/extension factories |
-| `.mcp.json` | Project | MCP servers — **loaded with no trust prompt** |
+| `.omp/mcp.json` / `~/.omp/agent/mcp.json` | Project / Global | Native MCP files (omp writes here) |
+| `.mcp.json` | Project | Portable fallback MCP servers — **loaded with no trust prompt** |
 
 Also inherits rules, skills, and MCP servers from `.claude`, `.cursor`, `.windsurf`, `.gemini`, `.codex`, `.cline`, `.github/copilot`, `.vscode` on first run.
 
 ### Built-in Tools
-`bash` · `read` · `write` · `grep` · `todo` (all ✅ live-observed) · `task` · `web_search` · `learn` · `manage_skill` · `orchestrate` · `workflowz` · 14 LSP ops · 28 DAP ops. README claims 31 built-ins total; no closed table published.
+`bash` · `read` · `write` · `grep` · `todo` (all ✅ live-observed) · `edit` · `glob` · `find` · `eval` · `ask` · `task` · `web_search` · `lsp` · `debug` · `learn` · `manage_skill` and others. The closed list (30 names on 2026-12-22) is `packages/coding-agent/src/tools/builtin-names.ts`; `orchestrate` and `workflowz` are not in it.
 
 ### Hooks — TypeScript modules, not shell commands
 `--hook` is an alias for `--extension`. A hook module default-exports a factory taking a `HookAPI`; handlers bind via `pi.on(...)` to the runtime event bus.
@@ -1462,7 +1472,7 @@ Also inherits rules, skills, and MCP servers from `.claude`, `.cursor`, `.windsu
 |-------|-----------|
 | `tool_call` | ✅ — `return { block: true, reason }` |
 
-❓ No closed event list published. There is no stdin-JSON/exit-code contract to normalize against.
+`docs/hooks.md` lists 26 events and the extension API has more; see [`tools/oh-my-pi/`](../tools/oh-my-pi/). A `tool_call` handler that throws or exceeds its budget (default 30 s) blocks the call. There is no stdin-JSON/exit-code contract to normalize against.
 
 ### Permissions / Tool Control
 `--tools=<list>` allowlist · `--no-tools` · `--no-lsp` · `--no-pty`. **Full MCP-only substitution live-confirmed** via `--tools` with only `mcp__*` names.
@@ -1474,8 +1484,8 @@ Tools exposed as `mcp__<server>_<tool>`, hyphens rewritten to underscores (`weat
 
 ## Codewhale
 
-**Vendor:** Hmbown (community) | **Config format:** TOML (+ JSON for MCP) | **Instruction file:** `AGENTS.md` (`codewhale init`)
-**Sources:** https://github.com/Hmbown/Codewhale [github] · https://codewhale.net [official]
+**Vendor:** codewhale-hq (community, ex-Hmbown) | **Config format:** TOML (+ JSON for MCP) | **Instruction file:** `AGENTS.md` (`codewhale init`)
+**Sources:** https://github.com/codewhale-hq/Codewhale [github] · https://codewhale.net [official]
 **Note:** live-verified on st3ve 2026-09-10 (install, agentic `exec --auto` runs, MCP substitution).
 
 ### Config Files
@@ -1491,8 +1501,8 @@ Credential lookup order: **config → secret store → env**.
 ### Built-in Tools
 `bash` · `read` · `write` · `tool_search` (✅ live-observed) · `exec_shell` (doc). ❓ Two spellings for the shell tool — hooks gate on `exec_shell`, the runtime emitted `bash`.
 
-### Hooks — 13 events, ⚠️ TUI-only
-Shell commands via `[[hooks.hooks]]` in `config.toml`. **Fires only in the interactive TUI** — `exec`, the CLI dispatcher, app-server, and ACP fire nothing.
+### Hooks — 16 events, full set in the TUI only
+Shell commands via `[[hooks.hooks]]` in `config.toml`. `codewhale exec` fires nothing unless you pass `--hooks`, which enables `tool_call_before` (root agent only) and `shell_env`. Runtime API threads fire those plus `tool_call_after` and `on_error`.
 
 | Event | Can Block / Steer? |
 |-------|-------------------|
@@ -1501,7 +1511,7 @@ Shell commands via `[[hooks.hooks]]` in `config.toml`. **Fires only in the inter
 | `shell_env` | ✅ contributes env vars |
 | `session_start` `session_end` `turn_end` `tool_call_after` `mode_change` `on_error` `subagent_spawn` `subagent_complete` `session_idle` `session_error` | observer |
 
-⚠️ `background = true` makes a gate **silently inert**. ⚠️ `[hooks].default_timeout_secs` *overrides* per-hook `timeout_secs`. ❓ Docs say "11 names"; the table lists 13.
+⚠️ `background = true` makes a gate **silently inert**. ⚠️ `[hooks].default_timeout_secs` *overrides* per-hook `timeout_secs`. The table above is not the full list; see [`tools/codewhale/`](../tools/codewhale/).
 
 ### Permissions / Tool Control
 **Native tool disablement not possible** — MCP is strictly additive (binary search: no `disable_builtin`/`available_tools`/`excluded_tools`; `enabled_tools`/`disabled_tools` are per-MCP-server only). `codewhale sandbox check` evaluates approval policy (`--ask unless-trusted|on-failure|on-request|never`).
@@ -1532,8 +1542,8 @@ Resolution: **flag > `./reasonix.toml` > `~/.reasonix/config.toml` > defaults.**
 ### Built-in Tools
 `bash` · `read_file` · `write_file` · `use_capability` (all ✅ live-observed) · `edit_file` / `multi_edit` / `move_file` (doc).
 
-### Hooks — 10 events, Claude-Code-shaped JSON
-`SessionStart` · `SessionEnd` · `UserPromptSubmit` ✅ · `PreToolUse` ✅ · `PostToolUse` · `PostLLMCall` ❓ · `PreCompact` ❓ · `Stop` · `SubagentStop` · `Notification`
+### Hooks — 14 events, Claude event names but an exit-code contract
+`SessionStart` · `SessionEnd` · `UserPromptSubmit` ✅ · `PreToolUse` ✅ · `PermissionRequest` · `PostToolUse` · `PostToolUseFailure` · `PostLLMCall` · `PreCompact` · `Stop` · `StopFailure` · `SubagentStart` · `SubagentStop` · `Notification`. Only exit 2 denies; a stdout `permissionDecision:"deny"` is ignored.
 
 Project hooks run before global; the first blocking hook stops the rest. ⚠️ Requires a **restart** — `/new` does not re-read hook config. Inspect with `reasonix hook list|status --json`.
 
@@ -1568,13 +1578,13 @@ bash = "enforce"      # enforce|off
 | `~/.claude/skills/`, `~/.opencode/skills/` | Global | Personal skill dirs discovered from *other* agents |
 
 ### Built-in Tools
-`exec` · `exec_command` · `apply_patch` (all ✅ live-observed). ⚠️ **No `read`/`grep` tool** — reads and searches route through shell execution; writes go through `apply_patch`.
+Default mode on current `main`: `bash` · `read` · `write` · `edit` · `glob` · `grep` · `webfetch` · `task` and others. **Codex mode** (opt-in, `MIMOCODE_CODEX_MODE=true` or a `codex` session harness): `exec` · `exec_command` · `apply_patch`, which is what the 2026-09-10 live run observed.
 
-### Hooks — none shipped
-npm plugins instead (`mimo plugin <module>`). `--pure` runs without external plugins. The builtin `evolve` skill references internal "behavior hooks" but no external hook config surface is documented.
+### Hooks — in source, undocumented
+OpenCode-style plugin hooks (`tool.execute.before` / `.after`) for npm plugins (`mimo plugin <module>`) and file hooks; see [`tools/mimo-code/`](../tools/mimo-code/). `--pure` runs without external plugins. The builtin `evolve` skill references internal "behavior hooks" but no external hook config surface is documented.
 
 ### Permissions / Tool Control
-OpenCode-style `"tools": {"exec": false, ...}` in `mimocode.jsonc` — ✅ live-confirmed to block shell execution. Skill control via `MIMOCODE_DISABLE_BUILTIN_SKILLS`, `MIMOCODE_DISABLE_OFFICIAL_SKILLS`, `MIMOCODE_DISABLE_SLASH_SKILLS`.
+OpenCode-style `"tools": {"exec": false, "exec_command": false, "bash": false}` in `mimocode.jsonc` — ✅ live-confirmed to block shell execution. Name both modes' tools, or the other mode keeps its shell. Skill control via `MIMOCODE_DISABLE_BUILTIN_SKILLS`, `MIMOCODE_DISABLE_OFFICIAL_SKILLS`, `MIMOCODE_DISABLE_SLASH_SKILLS`.
 
 ### Agents
 Three primary agents — **build**, **plan**, **compose** — switched with `Tab`. ⚠️ **Mode locks after the first message**; Compose is fully isolated once entered. Subagents are created on demand, share session context, run in parallel.
@@ -1593,7 +1603,7 @@ Three primary agents — **build**, **plan**, **compose** — switched with `Tab
 ### Config Files
 | File | Scope | Purpose |
 |------|-------|---------|
-| ❓ | Global | User MCP servers persist across runs, but no config dir was created by a headless run alone |
+| `~/.prime/agent/settings.json` | Global | Settings, with MCP servers under `mcpServers` (`PRIME_AGENT_CODING_AGENT_DIR` relocates it; from source, 2026-12-22) |
 | `AGENTS.md` / `CLAUDE.md` | Project | Instruction files (`-nc` disables discovery) |
 
 ### Built-in Tools
@@ -1602,10 +1612,10 @@ Three primary agents — **build**, **plan**, **compose** — switched with `Tab
 ⚠️ For an interception layer this means there is no `file_write`/`shell`/`network`/`subagent_spawn` event to gate — all signal lives in the **code string**, and tool-name allowlisting is inert.
 
 ### Hooks — none shipped
-Capability packages instead: `prime-agent package <install|remove|list|update>`, providing extensions, skills, prompts, and themes. Per-run: `-e/--extension`, `-ne`, `--skill`, `-ns`, `--prompt-template`, `-np`, `--theme`, `--no-themes`.
+Capability packages instead: `prime-agent package <install|remove|list|update>`, providing extensions, skills, prompts, and themes. Per-run: `--skill`, `-ns`, `--prompt-template`, `-np`, `--theme`, `--no-themes`. The 0.9.x flags `-e` and `-ne` are not parsed by the current Rust CLI.
 
 ### Permissions / Tool Control
-`-t/--tools <list>` allowlist · `-nt` (all tools off) · `-nbt` (built-ins off) — both ✅ live-confirmed **by filesystem side-effect**.
+`-t/--tools <list>` allowlist · `-nt` (all tools off) · `-nbt` (built-ins off) — both ✅ live-confirmed **by filesystem side-effect** on 0.9.4. ⚠️ The current Rust CLI does not parse any of them (source, 2026-12-22).
 
 ⚠️ **Safety-relevant:** with `-nbt` the agent **falsely claimed success**, reporting a file as created and verified when nothing was written to disk. Verify effects, not narration.
 
@@ -1627,14 +1637,14 @@ Capability packages instead: `prime-agent package <install|remove|list|update>`,
 |------|-------|---------|
 | `~/.tau/catalog.toml` | Global | Custom provider/model catalog |
 | `~/.tau/sessions/<slug>/` | Global | Durable JSONL sessions with resume + branching |
-| `~/.tau/state/extensions/` | Global | Installed extensions |
+| `~/.tau/extensions/` | Global | Installed extensions (`~/.tau/state/extensions/` holds built-in extensions' state) |
 | `.tau/`, `.agents/` | Project | Project resources |
 
 ### Built-in Tools
-`bash` · `read` · `write` (all ✅ live-observed). The minimal Pi core — no `grep`/`todo`/`task` layer. ⚠️ Session records carry both `"name"` and `"toolName"` for the same call.
+`bash` · `read` · `write` (all ✅ live-observed) · `edit` (source). The minimal Pi core — no `grep`/`todo`/`task` layer. ⚠️ Session records carry both `"name"` and `"toolName"` for the same call.
 
-### Hooks — none shipped
-Extensions instead: `tau install SOURCE [--force]` from a local path or Git source, with no documented sandbox or review gate.
+### Hooks — in-process Python
+Extensions register handlers with `tau.on(...)`; `tool_call` can block and a handler that raises blocks too. No shell-command hooks. Install with `tau install SOURCE [--force]` from a local path or Git source, with no documented sandbox or review gate.
 
 ### Permissions / Tool Control
 ❓ No documented tool-disablement flag. `-t/--thinking <level>` sets reasoning depth per run.
@@ -1649,7 +1659,7 @@ Extensions instead: `tau install SOURCE [--force]` from a local path or Git sour
 **Vendor:** Microsoft (Azure) | **Config format:** YAML (portal / REST API v2) | **Instruction file:** `spec.instructions` field (no repo file)
 **Sources:** https://learn.microsoft.com/en-us/azure/sre-agent/agent-hooks [official] · https://learn.microsoft.com/en-us/azure/sre-agent/create-manage-hooks-ui [official] · https://learn.microsoft.com/en-us/azure/sre-agent/tutorial-agent-hooks [official]
 
-Hosted cloud service — **no local config file**. Hooks are edited in the portal (**Builder → Hooks** at agent level, or **Agent Canvas → Custom agent → Manage Hooks** at custom-agent level) or via REST API v2 (`PUT /api/v2/extendedAgent/agents/{agentName}`). Agent-level and custom-agent-level hooks can coexist; when both match an event, both run and **agent-level fires first**.
+Hosted cloud service — **no local config file**. Hooks are edited in the portal (**Build + setup → Extensions → Hooks** at agent level, or **Agent Canvas → Custom agent → Manage Hooks** at custom-agent level) or via REST API v2 (`PUT /api/v2/extendedAgent/agents/{agentName}`). Agent-level and custom-agent-level hooks can coexist; when both match an event, both run and **agent-level fires first**.
 
 ### Hook Events
 | Event | When | Can Block |

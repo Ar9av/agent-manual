@@ -177,7 +177,7 @@ Config is separate from `config.toml`:
 - `~/.jcode/mcp.json` — global MCP servers
 - `.jcode/mcp.json` — project-local MCP servers
 - Both the canonical `mcpServers` key and jcode's historical `servers` key are accepted
-- **stdio (command-based) servers only** — `"type": "http"` / `"sse"` entries are recognized but skipped (logged, not connected) as of the fetched version
+- stdio and remote HTTP/SSE servers both connect in current source (2026-12-22); older versions skipped remote entries
 - MCP tool schemas are cached on-disk and advertised at session startup (no cache-miss wait); servers connect in the background so a slow MCP server doesn't block session start or invalidate the prompt cache
 - Also reads Claude Code's live MCP config (`~/.claude.json`, `.mcp.json`, `.claude/mcp.json`) for compatibility, and does a one-time import from Codex CLI's `~/.codex/config.toml`
 

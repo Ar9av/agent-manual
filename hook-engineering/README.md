@@ -88,13 +88,13 @@ This table answers the question that matters most for a security hook: **what do
 | Agent | Recommended deny (exit 0, stdout) | Exit 2 + stderr | Other non-zero / crash | Timeout | Invalid JSON | Native fail-closed switch | `ask` |
 |---|---|---|---|---|---|---|---|
 | Claude Code | `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}` | blocks; stderr reaches the model | runs | runs | runs | `onFailure: "block"` (v2.1.295+) | yes; denied in headless `-p` (live) |
-| Codex CLI | same nested shape as Claude. Legacy `{"decision":"block","reason":"…"}` still accepted | blocks **only if stderr is non-empty** (live, everyhook). Windows before 0.174 collapsed it to 1, so the call ran | runs (hook marked failed) | runs | runs | none documented | **no**: hook marked failed, **call runs** |
-| Gemini CLI | `{"decision":"deny","reason":"…"}` (`"block"` is an alias) | blocks (docs). Live: needs non-empty stderr | docs: warning, call proceeds. Live: exit 3 also blocked (everyhook, 0.64.0) | runs (live) | treated as allow | none | no; live, an `ask` ended a headless run with no output |
+| Codex CLI | same nested shape as Claude. Legacy `{"decision":"block","reason":"…"}` still accepted | blocks **only if stderr is non-empty** (live, everyhook). Windows before 0.174 collapsed it to 1, so the call ran | runs (hook marked failed) | runs | runs | none documented; source (0.180.0) accepts `onFailure: "block"` | **no**: hook marked failed, **call runs** |
+| Gemini CLI | `{"decision":"deny","reason":"…"}` (`"block"` is an alias) | blocks (docs). Live: needs non-empty stderr | docs: warning, call proceeds. Source and live: plain-text output with any code except 0 and 1 **blocks** | runs (live) | treated as allow at exit 0 or 1 | none | no; live, an `ask` ended a headless run with no output |
 | Copilot CLI | `{"permissionDecision":"deny","permissionDecisionReason":"…"}` (flat; reason required) | **denies**, model sees only "hook errored" | **denies** (even if stdout says allow) | **runs** | runs (live) | n/a: already fail-closed except timeout | yes; cloud agent and autopilot treat it as deny |
 | Copilot in VS Code | flat (official VS Code page) vs nested `hookSpecificOutput` (agenthooks live corpus, ast-cx-hooks). Two harnesses; see [§11](#11-where-the-sources-disagree) | ❓ | denies (docs) | falls through to normal permissions | ❓ | n/a | needs interactive approval |
 | Cursor | `{"permission":"deny","user_message":"…","agent_message":"…"}` | denies, but **stdout JSON is discarded**, so your messages are lost (claw-hooks) | runs | runs | **blocks** on permission hooks, even with `failClosed: false` | `failClosed: true` | only on `beforeShellExecution` / `beforeMCPExecution`; accepted but ignored on `preToolUse`; deny on `subagentStart` |
 | Factory Droid | nested, as Claude. Legacy `decision:"block"` also works. **Flat `permissionDecision` is ignored** (live 1.29.0) | blocks | runs | runs | runs | `onFailure: "block"` | "normal permissions apply" |
-| Kimi Code | `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"…"}}` | blocks | runs | runs | runs | **none**; "the CLI will not interrupt your work" | no |
+| Kimi Code | `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"…"}}` | blocks | runs | runs | runs | **none**; "the CLI will not interrupt your work" | no: treated as allow |
 | Antigravity | `{"decision":"deny","reason":"…"}`, and **must exit 0** | **ignored** (docs: an execution failure, fails open) | runs (docs) | runs (docs) | runs (docs) | only org-required hooks fail closed | yes: `ask`, `force_ask`, `deny_unless_prior_grant` |
 | OpenCode | `throw new Error("reason")` inside the hook | n/a (in-process) | n/a | none | n/a | n/a | V2 `permission.hook("evaluate")` |
 | Devin CLI | `{"decision":"block","reason":"…"}`; nested shape parsed but undocumented | blocks | runs | runs | runs | none found | ❓ |
@@ -103,14 +103,20 @@ This table answers the question that matters most for a security hook: **what do
 | Crush | `{"decision":"deny"}`; v1.0 source also reads the nested shape and maps `block` | blocks | runs | runs (30 s) | runs | `on_error: "deny"` | ❓ |
 | Mistral Vibe | `{"decision":"deny","reason":"…"}`, and **must exit 0** | **ignored** (a hook failure; the call runs) | runs | runs (60 s) | runs | `strict = true` | ❓ |
 | ZCode | nested, as Claude (**flat `permissionDecision` is dropped**); legacy `decision:"block"` works | blocks, even with empty stderr | runs | runs | runs | `onError: "deny"` | ❓ |
-| CodeBuddy Code | nested, as Claude | blocks (reason read from stdout before stderr) | runs | ❓ | ❓ | ❓ | yes |
-| Qoder CLI | nested, as Claude | blocks | runs | ❓ | ❓ | ❓ (http hooks fail open) | ❓ |
+| CodeBuddy Code | nested, as Claude (**flat `permissionDecision` is ignored**, live 2.190.0); `decision:"block"` works | blocks (reason read from stdout before stderr) | runs (live) | **blocks** (live) | ❓ | ❓ | yes |
+| Qoder CLI | nested, as Claude; `hookEventName` required. Top-level `decision` must be `deny`, not `block` (bundle 1.1.107) | blocks | runs | ❓ | ❓ | ❓ (http hooks fail open) | ❓ |
 | Open Interpreter | nested, as Codex (same engine) | blocks only with stderr | runs | runs | runs | none in 0.0.71; unreleased `main` adds `onFailure: "block"` | as Codex |
-| Letta Code (hooks deprecated) | **no JSON deny**: exit 2 + stderr only | blocks | ❓ | ❓ (timeout in ms) | n/a | ❓ | ❓ |
+| Letta Code (hooks deprecated) | **no JSON deny**: exit 2 + stderr only | blocks | runs (source) | runs (source; timeout in ms) | runs | none | no |
 | Freehand | **no JSON**: any non-zero `pre_bash` exit blocks | blocks | **blocks** | **blocks** (15 s) | n/a | already fail-closed | no |
+| OpenHands | `{"decision":"deny","reason":"…"}` | blocks; a stdout `allow` can't undo it (source) | runs | runs (source) | ❓ | none found | ❓ |
+| Hermes (shell hooks) | `{"decision":"block","reason":"…"}` | blocks | ❓ | ❓ | ❓ | plugin `pre_tool_call` already fails closed | ❓ |
+| OpenClaw (in-process) | return `{ block: true }` from `before_tool_call` | n/a | **blocks** on throw | **blocks** | n/a | already fail-closed | — |
+| Pi (in-process) | return `{ block: true, reason }` from `tool_call` | n/a | **blocks** on throw | no handler timeout | n/a | already fail-closed | — |
+| oh-my-pi (in-process) | return `{ block: true, reason }` from `tool_call` | n/a | **blocks** on throw | **blocks** (30 s) | n/a | already fail-closed | — |
+| Kilo Code (in-process) | `throw` in `tool.execute.before` | n/a | n/a | none | n/a | n/a | — |
 | Windsurf (legacy) | **no JSON**: exit 2 + plain-text stderr is the only channel | blocks | ❓ | ❓ | ❓ | ❓ | no |
 
-**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini, Factory, Kimi, Devin and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity and Mistral Vibe it means *let it through*. A hook that only ever does `exit 2` therefore fails open on both. Goose wants `decision:"block"` and ignores `deny`, while Crush and Mistral Vibe want `deny`, so a flat JSON deny also isn't portable.
+**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini (with output), Factory, Kimi, Devin, OpenHands and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity and Mistral Vibe it means *let it through*. A hook that only ever does `exit 2` therefore fails open on both. Goose wants `decision:"block"` and ignores `deny`, while Crush and Mistral Vibe want `deny`, so a flat JSON deny also isn't portable.
 
 ---
 
@@ -175,6 +181,7 @@ Several agents load **other agents' hook files**, and some fire two events for o
 | Devin CLI | `~/.claude/settings(.local).json`, `~/.claude.json`, `.claude/settings(.local).json`. On by default (`read_config_from.claude`). Also converts `.windsurf/hooks.json` | official + binary |
 | Copilot CLI | repo `.claude/settings.json` and `.claude/settings.local.json` | official |
 | Copilot in VS Code | repo `.claude/settings*.json` (Local harness only with `chat.useClaudeHooks`). It reads **the same `~/.copilot/hooks` and `.github/hooks` dirs as Copilot CLI** | official + agenthooks |
+| Trae | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`. **Off** by default (opt-in switch) | official |
 | Grok Build Terminal UI | `.claude/settings.json`, `.cursor/hooks.json` | claw-hooks |
 | Codex | `hooks.json` **and** inline `[hooks]` in the same layer both load (Codex warns) | official |
 
@@ -197,11 +204,12 @@ These are calls that never reach your pre-tool hook. A policy that relies only o
 |---|---|---|
 | Claude Code | Shell commands injected by skills and slash commands don't fire `PreToolUse` | the `PreSkillShellCommand` event (official) |
 | Claude Code | `@file` reads; the expanded body of `/skill` and MCP prompts (`UserPromptSubmit` sees only the typed `/cmd args`) | `UserPromptExpansion`; a sandbox for reads |
-| Codex | Hooks fire only for `Bash`, `apply_patch` and MCP (agenthooks) | sandbox mode for the rest |
+| Codex | Hooks fire only for `Bash`, `apply_patch` and MCP (agenthooks); current source also covers `spawn_agent` (alias `Agent`) | sandbox mode for the rest |
 | Codex | Multi-file `apply_patch`: ast-cx-hooks scans **only the first file section**, so files after it skip the write gate | parse every file header |
 | Antigravity | `run_command` with `RunPersistent:true`, then `manage_task` `send_input`: the later commands never pass `CommandLine` | include `manage_task` in the matcher (claw-hooks) |
 | Devin CLI | `write_to_process` input to an interactive shell; MCP through `mcp_call_tool` | screen `write_to_process` and unpack `mcp_call_tool` |
 | Cursor | The `AskQuestion` tool fires no hooks. Cloud agents lack `sessionStart`, `sessionEnd` and the MCP events | — |
+| Cursor CLI | `beforeReadFile` runs **after** the file has been read (bundle read, Prismor survey) | a sandbox for reads |
 | OpenCode | Code mode: model-written JS calls MCP tools, and each nested call reuses the outer call ID | key on input, not call ID |
 | OpenClaw | With Claude-CLI OAuth model auth, the tool loop runs inside Claude Code and **no OpenClaw tool hooks fire** | govern Claude Code too |
 | Copilot CLI | Hooks run in order and stop at the first deny, so a logger after a gate never sees the blocked call. `userPromptSubmitted` output is dropped | put loggers first |
@@ -262,15 +270,18 @@ Docs drift weekly, so a fact is only verified once it has been run. The pattern 
 | Antigravity: what happens on `{}`, crash or timeout? | **Official:** fails open on non-zero exit, timeout, invalid JSON or an unknown decision | **agenthooks** (agy 1.5.9): `{}` or an unknown decision **denies**; crash or timeout blocks | Always print an explicit `decision`, and never rely on exit codes. |
 | Copilot in VS Code: flat or nested deny? | **Official VS Code page:** flat `permissionDecision` | **agenthooks** (live corpus) and **ast-cx-hooks:** nested `hookSpecificOutput`. Our 12-08 source read: the Local harness ignores flat | VS Code has two harnesses; treat this as ❓ per harness. |
 | Cursor no-opinion output | `{}` (agenthooks, claw-hooks: an `allow` can override a sibling's deny) | explicit `{"permission":"allow"}` (everyhook, ast-cx-hooks: invalid JSON blocks) | `{}`; it is valid JSON and grants nothing. |
-| Gemini `ask` | **Official:** not a value | everyhook (0.64.0, live): ends a headless run with no output · agenthooks: "undocumented but honored" · agent-hook-schemas: v0.55.1+ | Don't send `ask` to Gemini. |
-| Gemini exit codes | **Official:** 0 ok, 2 block, others warn | everyhook (live): exit 2 needs non-empty stderr; exit 3 also blocks · agenthooks: any non-zero except 1 blocks | Answer with JSON and exit 0. |
-| Codex fail-closed switch | **Official:** none documented | agent-hook-schemas models an `onFailure` config field | ❓ Treat Codex as fail-open. |
+| Gemini `ask` | **Official:** not a value | everyhook (0.64.0, live): ends a headless run with no output · agenthooks: "undocumented but honored" · agent-hook-schemas: v0.55.1+ · **source** (2026-12-22): implemented, forces a confirmation | Don't send `ask` to Gemini. |
+| Gemini exit codes | **Official:** 0 ok, 2 block, others warn | everyhook (live): exit 2 needs non-empty stderr; exit 3 also blocks · agenthooks: any non-zero except 1 blocks · **source** (`hookRunner.ts`, 2026-12-22) agrees with both: JSON is honoured at any exit code; plain text denies unless the code is 0 or 1; no output is no decision | Answer with JSON and exit 0. |
+| Codex fail-closed switch | **Official:** none documented | agent-hook-schemas models an `onFailure` config field · **source** (`main` and 0.180.0, 2026-12-22) accepts `onFailure: "block"` on synchronous blocking events | Set it if you like, but treat Codex as fail-open until it is documented. |
 | Copilot `version` field | **Official / schemas:** `version: 1` required | everyhook (live): a file with no `version` ran; a wrong value was ignored silently | Always write `1`. |
 | Copilot in VS Code shell tool name | `run_in_terminal` (agenthooks, from the extension's wire table plus a live capture) | `runTerminalCommand` (ast-cx-hooks, from docs) | Match both. agenthooks found a deny on `copilot_*` names that never fired. |
 | Windsurf `hooks.json` shape | `{"hooks":{"pre_run_command":[{"command":…,"show_output":…}]}}` (claw-hooks) | flat `{"pre_run_command":{"command":…}}` (ast-cx-hooks) | ❓ No official page remains. |
 | Codex shell tool name in payloads | `Bash` for shell and `exec_command` (official, 2026-12-15; everyhook live on 0.163.0; claw-hooks) | `shell` (agenthooks fixtures, Codex 0.142–0.145, provenance unstated) | Match `Bash\|shell`; a `^shell$` matcher never fires on current Codex. |
 | Kiro PreToolUse exit codes | Any non-zero exit blocks (kiro.dev `/docs/hooks/actions/`) | Only exit 2 blocks (kiro.dev exit-codes page, 2.x and IDE 1.0 pages) | Exit 2 to block, and keep other failures at exit 0, so both readings agree. |
 | Cursor loop limit | `loop_count` limit 5 (agenthooks, ast-cx-hooks comments) | ast-cx-hooks code trips at 3 | Keep your own cap. |
+| OpenClaw: `before_tool_call` throws or times out | **Source** (`hook-runner-global.ts`, 2026-12-22): `fail-closed` | Prismor survey (2026.3.2): the call runs | Fails closed on current builds. Return `{ block: true }` yourself if you support old ones. |
+| Factory Droid MCP tool name in hooks | **Official:** exact `mcp__<server>__<tool>`, or a regex on `<server>___<tool>` | Prismor survey: `mcp__<server>__<tool>` | Match both spellings. |
+| CodeBuddy input rewrite key | **Official:** `modifiedInput` | Prismor survey: `updatedInput` | ❓ Test on your version. |
 
 ---
 
@@ -313,4 +324,5 @@ Docs drift weekly, so a fact is only verified once it has been run. The pattern 
 | [mherod/agent-hook-schemas](https://github.com/mherod/agent-hook-schemas) | event and field schemas | `4868283` (v0.4.0) | [third-party] |
 | [weykon/agent-hooks](https://github.com/weykon/agent-hooks) | config paths | `d302bdd` | [third-party] |
 | [Achitokun14/universal-agentic-setup](https://github.com/Achitokun14/universal-agentic-setup) | Claude hook notes | `af22363` | [third-party] |
-| Live probes, 2026-12-08: Factory Droid 1.29.0 (flat vs nested vs exit-2 deny), Kimi Code 2.9.1; binary reads of Devin CLI 3000.16.16, Cursor CLI 2026.09.23 and Auggie 1.2.3 | Droid deny shapes and merge order, Devin `mcp_call_tool`, Auggie ms timeout | 2026-12-08 | [live] |
+| Live probes, 2026-12-08: Factory Droid 1.29.0 (flat vs nested vs exit-2 deny), Kimi Code 2.9.1; binary reads of Devin CLI 3000.16.16, Cursor CLI 2026.09.23 and Auggie 1.2.3. Same probe set, published in Prismor's [`AGENT_INTEGRATIONS.md`](https://github.com/PrismorSec/prismor/blob/main/AGENT_INTEGRATIONS.md): CodeBuddy 2.190.0, Kilo 7.8.40, Pi and Cline CLI 3.0.76 (live), Qoder 1.1.107 (bundle) | Droid deny shapes and merge order, Devin `mcp_call_tool`, Auggie ms timeout, CodeBuddy timeout blocks | 2026-12-08 | [live] |
+| Upstream source reads: Kimi Code `3d70943`, Gemini CLI `2c4e541`, Qwen Code `6b15ca1`, OpenHands SDK `030faaa`, Codex `254fb63` and `rust-v0.180.0`, Letta Code `8ff5ec2`, OpenClaw `e454477`, Pi `2411087`, oh-my-pi `6259f67` | Deny shapes, failure modes, fail-closed switches | 2026-12-22 | [github] |

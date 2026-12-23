@@ -84,7 +84,7 @@ Family: **nested `hookSpecificOutput.permissionDecision`**.
 { "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Reason passed to the agent" } }
 ```
 
-Values: `allow`, `deny`, `ask`; optional `modifiedInput`. Top-level `decision: "block"` is documented as deprecated for `PostToolUse`, `UserPromptSubmit` and `Stop`. ❓ Whether flat `decision` or flat `permissionDecision` is honoured on `PreToolUse`, and whether `hookEventName` is required, is not stated.
+Values: `allow`, `deny`, `ask`; optional `modifiedInput`. Top-level `decision: "block"` is documented as deprecated for `PostToolUse`, `UserPromptSubmit` and `Stop`. Live on 2.190.0 (Prismor survey): `decision: "block"` also works on `PreToolUse`, and flat `permissionDecision` is ignored. The survey names the rewrite key `updatedInput`, the docs `modifiedInput` (❓).
 
 ### "No opinion" output
 
@@ -97,8 +97,8 @@ Exit 0 with nothing on stdout. **Do not print `allow`**: it means "Bypass the pe
 | exit `0` | Success. Stdout goes to transcript mode (Ctrl+R), or into context for `UserPromptSubmit` / `SessionStart` |
 | exit `2` | Blocks. Message is taken from **stdout first** (JSON `reason`/`stopReason`, or plain text), stderr only as fallback |
 | other non-zero exit | Non-blocking: stderr shown to the user, **call runs** |
-| crash / missing binary | ❓ not documented |
-| timeout (`timeout`, **seconds**, default `60`; prompt hooks `30`) | ❓ behaviour not documented. The `--debug` sample prints `60000ms`, the config docs say seconds |
+| crash / missing binary | Call runs (live, 2.190.0) |
+| timeout (`timeout`, **seconds**, default `60`; prompt hooks `30`) | **Blocks** (live, 2.190.0; not documented). The `--debug` sample prints `60000ms`, the config docs say seconds |
 | invalid JSON on stdout | ❓ for `PreToolUse`. Non-JSON stdout is used as plain-text context only on `UserPromptSubmit` / `SessionStart` |
 | native fail-closed switch | None documented |
 
@@ -106,7 +106,7 @@ Exit 0 with nothing on stdout. **Do not print `allow`**: it means "Bypass the pe
 
 - **Paths and precedence:** user, project, local, enterprise policy, and enabled plugins' `hooks/hooks.json`. Hooks from all scopes are **merged**; matching hooks run in parallel. `disableAllHooks: true` turns all hooks off.
 - **Trust gate:** settings are **snapshotted at startup**; external edits raise a warning and need review in the `/hooks` panel before they apply. Frontmatter hooks in non-builtin agents/skills (including local `.codebuddy/agents|skills/*.md`) are not registered unless `allowUntrustedFrontmatterHooks: true` in `~/.codebuddy/settings.json`. A separate directory-trust prompt exists (`trustedDirectories`, `trustAll`); ❓ whether an untrusted folder's project hooks are skipped is not stated.
-- **Other agents' hook files:** ❓. The CLI docs name only `.codebuddy/` paths and `CODEBUDDY_PROJECT_DIR` / `CODEBUDDY_PLUGIN_ROOT`; they never mention `.claude/settings.json` or `CLAUDE_PROJECT_DIR`.
+- **Other agents' hook files:** `.claude/` hooks are not run (live, 2.190.0). The CLI docs name only `.codebuddy/` paths and `CODEBUDDY_PROJECT_DIR` / `CODEBUDDY_PLUGIN_ROOT`; they never mention `.claude/settings.json` or `CLAUDE_PROJECT_DIR`.
 - **Shell tool name:** `Bash`. Commands run in `$SHELL` on macOS/Linux; on Windows "Git Bash is enforced" (cmd.exe and PowerShell are not supported). Matchers are case-sensitive regex, unanchored (`Write` matches as a substring; use `^Write$` for exact). `*`, `""` or omitted match all.
 
 ### Example Config

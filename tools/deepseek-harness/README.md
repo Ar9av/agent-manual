@@ -84,7 +84,7 @@ For teams migrating existing external hook configs, the official monorepo ships 
 
 | Claude Code event | Harness interception point | Outcome mapping | Can Block? |
 |-------|--------------|-----------|-----------|
-| `SessionStart` | `agent/session-start` | Emits `additionalContext` injected into the new session | ❌ |
+| `SessionStart` | `agent/created` | Emits `additionalContext` injected into the new session | ❌ |
 | `UserPromptSubmit` | `agent/pre-step` | `deny` → prompt rejected; otherwise delegates via `next()` | ✅ |
 | `PreToolUse` | `tools/pre-execute` | `deny`/`ask` → typed `PreToolDecision` | ✅ |
 | `PostToolUse` | `tools/post-execute` | `deny` → blocks; context prepended to decision | ❌ (tool already ran) |
@@ -94,7 +94,7 @@ For teams migrating existing external hook configs, the official monorepo ships 
 
 All other Claude Code hook events (e.g. `PermissionRequest`, `PreCompact`, `Notification`, etc.) are **not** bridged.
 
-**Matcher pitfall (❓):** the bridge matches `PreToolUse`/`PostToolUse` matchers against the **harness** tool name (literal alternatives or a regex), and the harness shell tool is `bash` (see Built-in Tools). The README documents no mapping from Claude names (`Bash`, `Edit`, `Write`) to harness names, and a source-level check was not completed, so an imported `"matcher": "Bash"` may never fire. Use `"Bash|bash"` (and `"Edit|edit|str_replace_editor"`, etc.) or omit the matcher. `UserPromptSubmit` and `Stop` ignore matchers. Only shell-form `type: "command"` hooks are executed by the bridge; `http`/`mcp_tool`/`prompt`/`agent`-type hook entries are parsed and skipped with a warning.
+**Matcher pitfall:** the bridge matches `PreToolUse`/`PostToolUse` matchers against the **harness** tool name (literal alternatives or a regex), and the harness shell tool is `bash` (see Built-in Tools). Source (2026-12-22) confirms there is no mapping from Claude names (`Bash`, `Edit`, `Write`), so an imported `"matcher": "Bash"` does not fire. Use `"Bash|bash"` (and `"Edit|edit|str_replace_editor"`, etc.) or omit the matcher. `UserPromptSubmit` and `Stop` ignore matchers. Only shell-form `type: "command"` hooks are executed by the bridge; `http`/`mcp_tool`/`prompt`/`agent`-type hook entries are parsed and skipped with a warning.
 
 ### `hooks-codex` bridge event mapping (confirmed 2026-08-15)
 
@@ -102,7 +102,7 @@ The `@deepseek-ai/dsh-hooks-codex` package's own README (re-fetched) confirms a 
 
 | Codex event | Harness interception point | Outcome mapping |
 |-------|--------------|-----------|
-| `SessionStart` | `agent/session-start` (emit) | Plain stdout → `additionalContext` via `agent.inject()` |
+| `SessionStart` | `agent/created` (emit) | Plain stdout → `additionalContext` via `agent.inject()` |
 | `UserPromptSubmit` | `agent/pre-step` (waterfall) | Exit 2 → reject; otherwise context appended downstream |
 | `PreToolUse` | `tools/pre-execute` (waterfall) | Exit 2 → deny tool execution |
 | `PostToolUse` | `tools/post-execute` (waterfall) | Exit 2 → block with feedback; context prepended |

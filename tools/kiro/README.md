@@ -248,7 +248,7 @@ Tool names are **snake_case**. `Edit` and `LS` do not exist as built-in tools. T
 
 ## MCP Support
 
-Kiro CLI supports MCP servers for extending tool capabilities. Configure in `.kiro/config.yaml` under `mcpServers`. MCP tools are referenced in hooks and tool lists with `@server-name` or `@server-name/tool-name` notation.
+Kiro CLI supports MCP servers for extending tool capabilities. Configure in `.kiro/settings/mcp.json` (workspace) or `~/.kiro/settings/mcp.json` (user) under `mcpServers`. MCP tools are referenced in hooks and tool lists with `@server-name` or `@server-name/tool-name` notation.
 
 ## Custom Agents
 

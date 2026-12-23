@@ -68,10 +68,10 @@ Config format is TOML. Override the default directory with `KIMI_CODE_HOME`. Use
 | `StopFailure` | Turn ends due to error | Error type | ❌ |
 | `SessionStart` | Session created or resumed | `startup` or `resume` | ❌ |
 | `SessionEnd` | Session closes | `exit` or `archive` | ❌ |
-| `UserPromptQueued` | ❓ (not described in source) | ❓ | ❌ |
-| `TurnStarted` | ❓ (not described in source) | ❓ | ❌ |
-| `SessionHeartbeat` | ❓ (not described in source) | ❓ | ❌ |
-| `TaskStarted` | ❓ (not described in source) | ❓ | ❌ |
+| `UserPromptQueued` | A message is queued while a turn is running | ❓ | ❌ |
+| `TurnStarted` | A new turn starts | ❓ | ❌ |
+| `SessionHeartbeat` | Every 60 s while the session is alive | ❓ | ❌ |
+| `TaskStarted` | A background task starts | ❓ | ❌ |
 | `SubagentStart` | Subagent initializes | Agent name | ❌ |
 | `SubagentStop` | Subagent completes | Agent name | ❌ |
 | `PreCompact` | Before context compaction | `manual` or `auto` | ❌ |
@@ -105,9 +105,9 @@ command = "~/.kimi-code/hooks/post-tool.sh"
 | `2` | Block; stderr sent to LLM as correction/feedback |
 | Other | Allow; stderr logged only (fail-open) |
 
-For `Stop` blocking, exit 0 and output structured JSON stdout (not exit code 2):
+For `Stop` blocking, use the same contract as `PreToolUse`: exit 2 with the reason on stderr, or exit 0 with the nested deny shape. A top-level `{"decision": "block"}` is **not read** (source, 2026-12-22; earlier versions of this page recommended it):
 ```json
-{ "decision": "block", "reason": "Tests failed — please fix before stopping." }
+{ "hookSpecificOutput": { "permissionDecision": "deny", "permissionDecisionReason": "Tests failed — please fix before stopping." } }
 ```
 
 ### Hook Input (stdin JSON)
@@ -145,9 +145,8 @@ Documented base fields: `hook_event_name`, `session_id`, `session_title`, `clien
 | `Edit` | Apply edits |
 | `Glob` | File pattern matching |
 | `Grep` | Search files |
-| `WebFetch` | Fetch URLs |
+| `FetchURL` | Fetch URLs |
 | `WebSearch` | Web search |
-| `SendDMail` | Send email |
 | `ReadMediaFile` | Read media/image files |
 | `EnterPlanMode` | Enter plan mode |
 | `ExitPlanMode` | Exit plan mode |
@@ -189,3 +188,4 @@ Kimi Code CLI speaks the [Agent Client Protocol](https://agentclientprotocol.com
 | Kimi Code intro | https://www.kimi.com/resources/kimi-code-introduction | 2026-06-26 | [official] |
 | GitHub repo | https://github.com/MoonshotAI/kimi-code | 2026-06-26 | [github] |
 | Legacy repo (winding down) | https://github.com/MoonshotAI/kimi-cli | 2026-06-26 | [github] |
+| Hook runner (deny parsing, `Stop`) | https://github.com/MoonshotAI/kimi-code | 2026-12-22 | [github] |

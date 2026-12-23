@@ -57,12 +57,14 @@ loads **file hooks** from `{hook,hooks}/*.{js,ts}` in each config directory
 From the code, not docs:
 
 - File hooks have a **5 s timeout**. A throw or timeout rolls back the hook's
-  changes and **the tool call continues** (fails open).
+  changes and **the tool call continues** (fails open). ❓ For tool hooks the
+  timeout path may still wait for the hook's promise, so a hung hook can stall
+  the call.
 - After **3 consecutive failures** a file hook's circuit breaker opens and the
   hook is skipped from then on, still without blocking.
-- So a security guard written as a file hook fails open on any error. Whether a
-  throw from an npm plugin's `tool.execute.before` blocks the call (as in
-  OpenCode) is not verified here.
+- So a security guard written as a file hook fails open on any error. A throw
+  from an npm plugin's `tool.execute.before` fails the call, as in OpenCode
+  (source, 2026-12-22).
 
 The builtin `evolve` skill is described as "total self-modification — rewrite any
 layer of the agent: tools, behavior hooks, knowledge, workflows, even the UI",
@@ -81,11 +83,11 @@ Observed live via `mimo export <session-id>` on st3ve:
 | `exec_command` | shell (command form) | ✅ |
 | `apply_patch` | file write (patch/diff apply) | ✅ |
 
-❓ No published enumerated tool table. The three names above are what a
-five-part task (list dir, grep, read, write, shell) actually emitted — notably,
-**MiMo routes file reads and searches through shell execution and does its
-writes through `apply_patch`**, rather than exposing separate `read`/`grep`
-tools the way most harnesses in this repo do.
+The three names above come from the 2026-09-10 run. On current `main`
+(2026-12-22) they belong to **Codex mode**, which is opt-in
+(`MIMOCODE_CODEX_MODE=true` or a `codex` session harness). The **default** mode
+exposes `bash`, `read`, `write`, `edit`, `glob`, `grep`, `webfetch`, `task` and
+others, so match both sets in a guard.
 
 ## MCP Support
 

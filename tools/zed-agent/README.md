@@ -176,7 +176,7 @@ A remote server without an `Authorization` header gets the MCP OAuth flow. Zed-c
 
 ## Skills / Commands
 
-- Skills location: ❓ not stated on the pages fetched. The tool-permissions page treats `.agents/skills/` files as settings-protected, and the `skill` tool loads a skill's `SKILL.md`.
+- Skills location: `~/.agents/skills/` and `<worktree>/.agents/skills/` (source, 2026-12-22). The tool-permissions page treats `.agents/skills/` files as settings-protected, and the `skill` tool loads a skill's `SKILL.md`.
 - Format: `SKILL.md`.
 
 ## Agent / Subagent Configuration

@@ -18,7 +18,7 @@
 - SDK skill format: https://docs.openhands.dev/sdk/guides/skill
 - SDK MCP guide: https://docs.openhands.dev/sdk/guides/mcp
 - GitHub (main app): https://github.com/OpenHands/OpenHands
-- GitHub (lightweight CLI binary): https://github.com/OpenHands/OpenHands-CLI
+- GitHub (lightweight CLI binary): https://github.com/OpenHands/OpenHands-CLI — its README says it is no longer actively maintained and points to the main OpenHands app
 - GitHub (Software Agent SDK): https://github.com/OpenHands/software-agent-sdk
 - GitHub (community skills registry): https://github.com/OpenHands/skills
 
@@ -73,7 +73,7 @@ On first run, the CLI walks you through LLM configuration, saved to `~/.openhand
 | `~/.openhands/agent_settings.json` | Global | LLM provider/model settings, saved on first run (confirmed via `openhands_cli/locations.py`'s `AGENT_SETTINGS_PATH`; earlier drafts of this page incorrectly called it `settings.json`) |
 | `~/.openhands/conversations/` | Global | Saved conversation history |
 | `~/.openhands/mcp.json` | Global | MCP server registrations (JSON; TOML format used pre-1.0.0 is no longer supported) |
-| `.openhands/hooks.json` | Project | Lifecycle hook definitions (read from the working folder only; parent folders are not searched) |
+| `.openhands/hooks.json` | Project | Lifecycle hook definitions (read from the working folder only; parent folders are not searched). Falls back to `~/.openhands/hooks.json` when the project has none |
 | `hooks/hooks.json` in a plugin | Plugin | Plugin-shipped hooks (`PLUGIN_ROOT` is set for these) |
 | `.openhands/hooks/` | Project | Hook shell scripts referenced by `hooks.json` |
 | `.agents/skills/<name>/SKILL.md` | Project | Current/recommended location for repo skills (microagents) |
@@ -229,7 +229,7 @@ Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a 
 }
 ```
 
-`decision` takes only `"allow"` or `"deny"` (not `"block"`), and it **overrides the exit code**: a hook that exits 2 but prints `{"decision":"allow"}` lets the call through.
+`decision` takes only `"allow"` or `"deny"` (not `"block"`). `deny` or `continue: false` blocks at any exit code. Exit 2 **always** blocks: printing `{"decision":"allow"}` does not undo it (`executor.py`, 2026-12-22; an earlier version of this page said it did).
 
 ### Exit Code Behavior
 
@@ -239,7 +239,7 @@ Matcher patterns: `*` (all tools), an exact tool name (e.g. `"terminal"`), or a 
 | `2` | Block the operation |
 | Other | Error is logged but execution proceeds (fails open) |
 
-❓ The docs don't say what happens on timeout, crash or invalid stdout JSON. Given that other non-zero exits proceed, assume a guard fails open unless it exits 2 or prints `deny` itself.
+The docs don't cover failures. In source (2026-12-22) a timeout or a missing command does not block, so a guard fails open unless it exits 2 or prints `deny` itself.
 
 ### Use Cases (per docs)
 
@@ -341,7 +341,7 @@ The Software Agent SDK is explicitly "a composable Python library" for building 
 | Headless mode | https://docs.openhands.dev/openhands/usage/cli/headless | 2026-07-23 | [official] |
 | MCP servers (CLI) | https://docs.openhands.dev/openhands/usage/cli/mcp-servers | 2026-07-23 | [official] |
 | Hooks | https://docs.openhands.dev/openhands/usage/customization/hooks | 2026-07-23 | [official] |
-| Hooks (re-checked: `decision` allow/deny overrides exit code; other non-zero proceeds; plugin `hooks/hooks.json`; no parent-folder search; timeout 60 s; failure on timeout/invalid JSON not stated) | https://docs.openhands.dev/openhands/usage/customization/hooks | 2026-12-15 | [official] |
+| Hooks (re-checked: `decision` allow/deny see Exit Code Behavior; other non-zero proceeds; plugin `hooks/hooks.json`; no parent-folder search; timeout 60 s; failure on timeout/invalid JSON not stated) | https://docs.openhands.dev/openhands/usage/customization/hooks | 2026-12-15 | [official] |
 | Skills / microagents overview | https://docs.openhands.dev/overview/skills | 2026-07-23 | [official] |
 | SDK skill format (SKILL.md schema) | https://docs.openhands.dev/sdk/guides/skill | 2026-07-23 | [official] |
 | SDK MCP guide | https://docs.openhands.dev/sdk/guides/mcp | 2026-07-23 | [official] |
@@ -355,3 +355,4 @@ The Software Agent SDK is explicitly "a composable Python library" for building 
 | Live headless smoke test on a real box (`ubuntu 24.04`, `uv tool install openhands`, `--override-with-envs` + OpenAI key) | n/a — first-hand verification, not a doc URL | 2026-07-23 | [live-verified] |
 | SecurityAnalyzer discussion (GitHub issue) | https://github.com/OpenHands/OpenHands/issues/10525 | 2026-07-23 | [community] |
 | OpenHands blog: "One Year of OpenHands" (rename/history context) | https://www.openhands.dev/blog/one-year-of-openhands-a-journey-of-open-source-ai-development | 2026-07-23 | [official] |
+| Hook executor (exit 2, `decision`, timeout) | https://github.com/OpenHands/software-agent-sdk | 2026-12-22 | [github] |

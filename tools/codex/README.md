@@ -145,7 +145,7 @@ Event-specific shapes:
 
 Exit code `2` with stderr text also signals blocking/denial for some events.
 
-**Timeouts and failures:** `timeout` is in seconds; the default is 600 for most hooks, and 1 s (max 3) for `SessionEnd` and `Interrupt`. A timeout, crash or malformed output is a hook failure, not a deny: only an explicit deny or exit 2 blocks, so hooks fail open (no fail-closed option is documented).
+**Timeouts and failures:** `timeout` is in seconds; the default is 600 for most hooks, and 1 s (max 3) for `SessionEnd` and `Interrupt`. A timeout, crash or malformed output is a hook failure, not a deny: only an explicit deny or exit 2 blocks, so hooks fail open by default. No fail-closed option is documented, but source (`main` and `rust-v0.180.0`, 2026-12-22) accepts `onFailure: "block"` on synchronous hooks for events that can block.
 
 **Windows:** `commandWindows` / `command_windows` overrides `command` on Windows.
 
@@ -235,7 +235,7 @@ MCP servers provide additional tools to the agent at runtime.
 
 ## Agent Skills
 
-Skills are reusable, on-demand expertise modules. Configure in `config.toml` or place in `.codex/skills/`.
+Skills are reusable, on-demand expertise modules. Configure in `config.toml` or place in `.agents/skills/` (❓ `.codex/skills/` was listed here earlier; not settled).
 
 ## AGENTS.md
 
