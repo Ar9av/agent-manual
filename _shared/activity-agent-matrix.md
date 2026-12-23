@@ -39,7 +39,7 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 | Manage background process | ❌ | ❌ | ✅ list_background_processes | ❌ | ✅ TaskList/TaskStop | ❌ | ✅ process_manage | ❌ | ✅ process | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Execute code (sandbox) | ❌ | ⚠️ code_interpreter | ❌ | ❌ | ❌ | ❌ | ✅ execute_code | ❌ | ✅ code_execution | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Run tests | ⚠️ via Bash | ⚠️ via shell | ⚠️ via shell | ⚠️ via shell | ⚠️ via Bash | ⚠️ via Execute | ⚠️ via terminal | ⚠️ via bash | ⚠️ | ✅ run_tests | ✅ run_tests | ⚠️ | ✅ --test-cmd | ✅ run_tests |
-| Scheduled/cron tasks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ cronjob | ❌ | ✅ cron | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Scheduled/cron tasks | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ cronjob_manage | ❌ | ✅ cron | ❌ | ❌ | ❌ | ❌ | ❌ |
 | AWS CLI calls | ❌ | ❌ | ❌ | ✅ aws | ❌ | ❌ | 🔌 MCP | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
@@ -58,9 +58,9 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Navigate to URL | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_navigate | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
-| Screenshot / DOM snapshot | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_snapshot | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
-| Click / interact with elements | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_click | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Navigate to URL | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Screenshot / DOM snapshot | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
+| Click / interact with elements | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_exec | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
 | Type into form fields | ❌ | ⚠️ browser | ❌ | ❌ | ❌ | ❌ | ✅ browser_type | ✅ browser | ✅ browser | ✅ | ✅ Browser | ❌ | ❌ | ❌ |
 | Get JS console output | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ browser_console | ✅ browser | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Raw CDP / DevTools | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ browser_cdp | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -111,7 +111,7 @@ Legend: ✅ Built-in | 🔌 Via MCP | ⚠️ Partial/Limited | ❌ Not supported
 
 | Activity | Claude Code | Codex | Gemini CLI | Kiro CLI | Kimi Code | Factory Droid | Hermes | Pi Agent | OpenClaw | Devin | Cursor | OpenCode | Aider | GitHub Copilot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Send Slack message | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | ✅ send_message | 🔌 MCP | ✅ message | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❌ | 🔌 MCP |
+| Send Slack message | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❓ | 🔌 MCP | ✅ message | 🔌 MCP | 🔌 MCP | 🔌 MCP | ❌ | 🔌 MCP |
 | Discord management | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ discord | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Spotify control | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ spotify_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Home Assistant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ ha_* | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |

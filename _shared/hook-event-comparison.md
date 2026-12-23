@@ -77,6 +77,7 @@ OpenCode uses dot-namespaced event names in its plugin SDK:
 | Crush | Exit codes `2` (deny) / `49` (halt turn) in `PreToolUse` | `exit 2` or `exit 49` |
 | Warp | ❌ No hook system | N/A (use Agent Profiles/Permissions instead) |
 | Codewhale | stdout decision on `tool_call_before` / `message_submit` | allow / deny / ask, or rewrite input; ⚠️ `exec` fires hooks only with `--hooks`, and `background = true` makes a gate silently inert |
+| Cline | stdout JSON `cancel` in `PreToolUse` (`UserPromptSubmit` in VS Code only) | `{"cancel":true,"errorMessage":"..."}`; ⚠️ stops the **whole run**. Exit codes are ignored, so `exit 2` does **not** block |
 | Reasonix | Exit code `2` in `PreToolUse` / `UserPromptSubmit` | `exit 2`; a timeout or spawn error also blocks. A stdout JSON deny is ignored for native hooks (honoured only for hooks imported in Claude format). First blocking hook stops the rest; project hooks run before global |
 | oh-my-pi | Returned object from a TS/JS `pi.on("tool_call")` handler | `return { block: true, reason }` — no exit-code contract |
 | MiMo Code | ⚠️ In-process TS plugin hooks (source only, undocumented) | throw in an npm plugin's `tool.execute.before`; file hooks fail open on a throw |

@@ -159,17 +159,18 @@ The documented mechanism is **JSON-field-based, not exit-code-based** — hooks 
 
 No JSON hook-registration config exists — hooks are auto-discovered by filename/path, not declared in a settings file. There is no matcher: every `PreToolUse` hook sees every tool and must filter on `preToolUse.toolName` itself.
 
-> **Tool names differ by host.** The official example below matches `write_to_file` (the extension's XML-style name). The CLI/SDK `ClineCore` runtime names tools `run_commands` (shell), `editor` / `apply_patch` (edits), `read_files`, etc., so a check for `write_to_file` or `execute_command` never fires there. In current source the VS Code extension passes the SDK names too, so **the example below would not fire as written**: match both sets (`write_to_file|editor|apply_patch`). The payload shape also differs: CLI 3.0.76 sends `tool_call.name` / `tool_call.input` rather than `preToolUse.*` (live, Prismor survey).
+> **Tool names differ by host.** The official example matches `write_to_file` (the extension's XML-style name). The CLI/SDK `ClineCore` runtime names tools `run_commands` (shell), `editor` / `apply_patch` (edits), `read_files`, etc., so a check for `write_to_file` or `execute_command` never fires there. In current source the VS Code extension passes the SDK names too, so **the official example would not fire**: match both sets (`write_to_file|editor|apply_patch`). The payload shape also differs: CLI 3.0.76 sends `tool_call.name` / `tool_call.input` rather than `preToolUse.*` (live, Prismor survey). The script below is the official example adapted for both; it has not been run in Cline.
 
 Example script (`.clinerules/hooks/PreToolUse`):
 
 ```bash
 #!/usr/bin/env bash
 input=$(cat)
-tool_name=$(echo "$input" | jq -r '.preToolUse.toolName')
-path=$(echo "$input" | jq -r '.preToolUse.parameters.path // ""')
+tool_name=$(echo "$input" | jq -r '.preToolUse.toolName // .tool_call.name')
+path=$(echo "$input" | jq -r '.preToolUse.parameters.path // .tool_call.input.path // ""')
 
-if [[ "$tool_name" == "write_to_file" && "$path" == *.js ]]; then
+# apply_patch carries paths inside the patch text, so it needs its own check
+if [[ "$tool_name" =~ ^(write_to_file|editor)$ && "$path" == *.js ]]; then
   echo '{"cancel": true, "errorMessage": "Project rule: use .ts files only"}'
   exit 0
 fi

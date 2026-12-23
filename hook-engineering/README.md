@@ -6,7 +6,7 @@ The per-tool pages (`tools/<agent>/README.md`) describe each agent's hook surfac
 
 Building on an agent **framework** (Claude Agent SDK, OpenAI Agents SDK, ADK, CrewAI and others) instead? Guards there are in-process callbacks; see [Blocking a tool call](../frameworks/README.md#blocking-a-tool-call-in-process-hooks).
 
-**As of 2026-12-15.** Built from four kinds of evidence, weighed in this order:
+**As of 2026-12-15, with upstream source reads from 2026-12-22.** Built from four kinds of evidence, weighed in this order:
 
 1. **Official vendor docs**, re-fetched 2026-12-15.
 2. **Live runs** against real agent binaries: the everyhook conformance recordings, the agenthooks e2e suite, and our own 2026-12-08 probes.
@@ -102,6 +102,8 @@ This table answers the question that matters most for a security hook: **what do
 | Qwen Code | nested, as Claude | blocks | runs | runs | runs | `onFailure: "block"` | yes |
 | Crush | `{"decision":"deny"}`; v1.0 source also reads the nested shape and maps `block` | blocks | runs | runs (30 s) | runs | `on_error: "deny"` | ❓ |
 | Mistral Vibe | `{"decision":"deny","reason":"…"}`, and **must exit 0** | **ignored** (a hook failure; the call runs) | runs | runs (60 s) | runs | `strict = true` | ❓ |
+| Cline | `{"cancel":true,"errorMessage":"…"}`; stops the **whole run**, not one call | **ignored**; the call runs | runs | runs (30 s VS Code, 120 s CLI/SDK) | runs | none | no |
+| Reasonix (discontinued) | none for native hooks: a JSON deny is ignored, so use exit 2 | blocks | runs; a spawn error blocks (source) | **blocks** | runs | already fail-closed on timeout | no |
 | ZCode | nested, as Claude (**flat `permissionDecision` is dropped**); legacy `decision:"block"` works | blocks, even with empty stderr | runs | runs | runs | `onError: "deny"` | ❓ |
 | CodeBuddy Code | nested, as Claude (**flat `permissionDecision` is ignored**, live 2.190.0); `decision:"block"` works | blocks (reason read from stdout before stderr) | runs (live) | **blocks** (live) | ❓ | ❓ | yes |
 | Qoder CLI | nested, as Claude; `hookEventName` required. Top-level `decision` must be `deny`, not `block` (bundle 1.1.107) | blocks | runs | ❓ | ❓ | ❓ (http hooks fail open) | ❓ |
@@ -116,7 +118,7 @@ This table answers the question that matters most for a security hook: **what do
 | Kilo Code (in-process) | `throw` in `tool.execute.before` | n/a | n/a | none | n/a | n/a | — |
 | Windsurf (legacy) | **no JSON**: exit 2 + plain-text stderr is the only channel | blocks | ❓ | ❓ | ❓ | ❓ | no |
 
-**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini (with output), Factory, Kimi, Devin, OpenHands and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity and Mistral Vibe it means *let it through*. A hook that only ever does `exit 2` therefore fails open on both. Goose wants `decision:"block"` and ignores `deny`, while Crush and Mistral Vibe want `deny`, so a flat JSON deny also isn't portable.
+**The column that bites most:** "Exit 2 + stderr". It means *block* on Claude, Gemini (with output), Factory, Kimi, Devin, OpenHands and Windsurf. It means *block, but drop your JSON* on Cursor, and *block only with stderr* on Codex. On Copilot it means *deny without telling the model why*, and on Antigravity, Mistral Vibe and Cline it means *let it through*. A hook that only ever does `exit 2` therefore fails open on all three. Goose wants `decision:"block"` and ignores `deny`, while Crush and Mistral Vibe want `deny`, so a flat JSON deny also isn't portable.
 
 ---
 

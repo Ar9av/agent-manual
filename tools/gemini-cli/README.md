@@ -201,8 +201,8 @@ Hooks must write **only valid JSON** to stdout. Log messages must go to stderr.
 | Code | Label | Behavior |
 |------|-------|----------|
 | `0` | Success | stdout parsed as JSON; preferred for all logic including blocking |
-| `2` | System Block | Action aborted; stderr content used as rejection reason |
-| Other non-zero | Warning | Non-fatal; CLI continues with original parameters |
+| `2` | System Block | Action aborted; stderr content used as rejection reason. Source: with no output at all, exit 2 is **no decision** and the call runs |
+| Other non-zero | Warning (docs) | Docs: non-fatal, the CLI continues. Source: `1` continues, **any other code with plain-text output denies** |
 
 **Canonical blocking pattern:** Exit `0` and output `{"decision": "deny", "reason": "..."}` (`"block"` is an alias). The docs call exit 0 "Preferred for all logic". `decision` accepts only `allow` or `deny`/`block`; `ask` is not a documented value. It is implemented in source (it forces a confirmation) and ended a headless run in a live test, so don't send it.
 
