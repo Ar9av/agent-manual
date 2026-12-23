@@ -140,9 +140,17 @@ Muse Code's docs nav lists MCP among "Extending and automating" features alongsi
   ```
 - **Transport types supported:** `"stdio"` (with `command`, `args`, `env`) and `"streamable_http"` (with `url`, `headers`) — no `sse` transport documented.
 - **Other fields:** `enabled`, `mode` (defaults to `"required"`; set `"optional"` for a skippable server), and an optional `framing` field.
-- **Project vs. user scope:** The docs do not distinguish a separate project-level MCP config from the user-level `settings.json` — as documented, MCP servers appear to be a single (user-level) settings block, not a repo-committed file. ❓ Worth re-checking if a project-level override surfaces later (still none on 2026-12-22).
-- **Naming and selection:** `run.toolset` selects MCP tools by full name (`mcp__docs__search`) or with a trailing `*`. If a selected tool is missing, the run stops before contacting the model. ❓ The docs don't say whether it also restricts built-in tools.
-- **Approval:** under `on-request`, a tool its server declares read-only runs without a prompt. MCP tools are not sandboxed. `muse exec` has nobody to answer prompts, so choose `--disable-approval` (keeps the sandbox) or `--yolo` (removes both) in advance.
+- **Project vs. user scope:** 1.5.4 supports both. `muse mcp add … --user|--project` writes either one; project servers come from `.mcp.json`, and `--project` needs a git repository. The docs describe only the user block.
+- **Trust:** an untrusted workspace loads no MCP servers, user-level ones included. `muse exec` warns only about project servers. Pass `--trust-workspace` in scripts.
+- **Naming and selection:** `run.toolset` selects MCP tools by full name (`mcp__docs__search`) or with a trailing `*`. If a selected tool is missing, the run stops before contacting the model. It is a strict allowlist: with only MCP tools listed, every built-in disappears from the model request. For one run: `-c 'run.toolset=["mcp__weather_svc__*"]'`. Hyphens in a server name become underscores, and `mcp__weather-svc__*` is rejected as an unknown tool. The model itself calls the dotted form, `mcp__weather_svc.get_forecast`.
+- **Approval:** under `on-request`, a tool its server declares read-only runs without a prompt. MCP tools are not sandboxed. In `muse exec` a call that needs approval is denied, the model is told so, and the run continues and exits 0. An LLM approval judge is on by default (`--approval-judge off` disables it).
+
+  | Headless mode | Read-only MCP tool | Other MCP tool |
+  |---|---|---|
+  | `on-request` (default), judge off | runs | denied |
+  | `untrusted`, judge off | denied | denied |
+  | `never` | not tested | runs |
+  | `--disable-approval` | not tested | runs |
 
 Separately, Meta's **Model API** (the underlying model-serving product, distinct from the Muse Code harness) is documented as drop-in compatible with the OpenAI SDK, Anthropic SDK, and other agent CLIs (OpenCode, Claude Code) — this is an API-compatibility feature, not Muse Code's own MCP client config.
 
@@ -181,7 +189,8 @@ An append-only local event log records every model call, tool run, approval, and
 
 ## Notes
 
-- This is a **doc-only research pass** — Muse Code was not installed or live-tested; nothing here reflects hands-on verification.
+- MCP naming, trust, approvals and `run.toolset` were live-tested on 1.5.4 (macOS, 2026-12-22) with a scripted model on localhost. No Meta model turn, interactive approval prompt or live judge verdict was tested. Everything else on this page comes from the docs.
+- `--base-url` works with an endpoint that speaks the OpenAI Responses API with namespaced tools **and** serves a model catalog at `/muse-code/models` on the host root. OpenAI's API has no such catalog, which matches the 404 seen in August.
 - Muse Code entered public beta August 5, 2026 (macOS/Linux at launch); the docs now list a Windows installer.
 - Underlying model: `muse-spark-1.2` (default). A rate-limited `muse-spark-1.2-contributor` tier is also referenced, available in select countries.
 - Pricing (Model API, which Muse Code runs on), standard tier: $0.15 / 1M cached input tokens, $1.25 / 1M input tokens, $4.25 / 1M output tokens; zero-data-retention available on request via Meta sales. Contributor tier (data used "to improve our products"), re-confirmed on the product page: $0.002 / 1M cached input, $0.10 / 1M input, $0.20 / 1M output — press coverage (VentureBeat) separately describes this tier as "$0.30 per million total tokens," likely a blended/rounded figure rather than the per-type breakdown above.
@@ -200,6 +209,7 @@ An append-only local event log records every model call, tool run, approval, and
 | Configuration and context (settings.json, AGENTS.md/CLAUDE.md, memory system) | https://dev.meta.ai/docs/muse-code/configuration.md | 2026-08-15 | [official] |
 | Extending and automating (hooks, MCP, skills, subagents) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/extending.md | 2026-08-15 | [official] |
 | Extending and automating, re-checked (17 hook events, `SessionEnd` observational, `PostToolBatch` can block, hooks run outside sandbox, malformed project file loads no handlers) | https://dev.meta.ai/docs/muse-code/extending.md | 2026-12-15 | [official] |
+| MCP naming, trust, approvals, toolset (1.5.4 live run) | local install | 2026-12-22 | [observed] |
 | Authentication (`META_API_KEY`, `muse auth set`, CI) | https://dev.meta.ai/docs/muse-code/auth.md | 2026-12-22 | [official] |
 | Extending, re-checked (`run.toolset`, MCP approval, headless flags) | https://dev.meta.ai/docs/muse-code/extending.md | 2026-12-22 | [official] |
 | Permissions and safety (approval modes, sandboxing) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/permissions.md | 2026-08-15 | [official] |

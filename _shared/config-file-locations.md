@@ -120,7 +120,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Kilo Code | `kilo.jsonc` (`mcp` key) |
 | Junie | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) |
 | Grok Build | `~/.grok/config.toml` / `.grok/config.toml` (`[mcp_servers.*]`) |
-| Muse Code | `~/.config/muse/settings.json` → `mcp_servers` |
+| Muse Code | `~/.config/muse/settings.json` → `mcp_servers` (user), `.mcp.json` (project) |
 | DeepSeek Harness | `cordis.yml` via `@deepseek-ai/dsh-mcp-client` plugin |
 | jcode | `~/.jcode/mcp.json` (global) / `.jcode/mcp.json` (project) |
 | Paseo | `~/.paseo/config.json` → `daemon.mcp` (server) / `agents.providers.*.mcpServers` (injected into launched agents) |
