@@ -30,7 +30,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Continue CLI | `~/.continue/config.yaml` |
 | Auggie CLI | `~/.augment/settings.json` (system-wide: `/etc/augment/settings.json`) |
 | Qwen Code | `~/.qwen/settings.json` |
-| Warp | ❓ GUI Settings (no documented global settings file; rules via `~/.warp/.mcp.json` for MCP) |
+| Warp | Desktop app: GUI Settings (❓ no documented global file); `warp` CLI: `~/.warp_cli/settings.toml` (macOS), `~/.config/warp-terminal/cli/settings.toml` (Linux) |
 | Cline | `~/.cline/data/settings/global-settings.json` |
 | Kilo Code | `~/.config/kilo/kilo.json[c]` |
 | Junie | `~/.junie/config.json` |
@@ -100,7 +100,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Cursor | `.cursor/mcp.json` or `~/.cursor/mcp.json` |
 | Gemini CLI | `settings.json` (`mcpServers` key) |
 | Kiro | `.kiro/config.json` (`mcpServers` key) |
-| Devin CLI | `config.json` (`mcpServers` key) |
+| Devin CLI | `.devin/mcp_config.json` (project), `.devin/mcp_config.local.json` (local), `~/.config/devin/mcp_config.json` (user) |
 | OpenCode | `opencode.json` (`mcp.servers` key in V2; V1 puts server names directly under `mcp`) |
 | Factory Droid | `~/.factory/mcp.json` / `.factory/mcp.json` (`mcpServers` key; not `settings.json`) |
 | Trae | `.trae/mcp.json` |
@@ -115,7 +115,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Continue CLI | `.continue/mcpServers/*.yaml` or `*.json` |
 | Auggie CLI | `settings.json` (`mcpServers` key), or `--mcp-config` |
 | Qwen Code | `settings.json` (`mcpServers` key) |
-| Warp | `.warp/.mcp.json` (project) or `~/.warp/.mcp.json` (global) |
+| Warp | `.warp/.mcp.json` (project) or `~/.warp/.mcp.json` (global); `warp` CLI: `~/.warp_cli/.mcp.json` (macOS), `~/.config/warp-terminal/cli/.mcp.json` (Linux), global only |
 | Cline | `~/.cline/mcp.json` (CLI) / `cline_mcp_settings.json` (extension) |
 | Kilo Code | `kilo.jsonc` (`mcp` key) |
 | Junie | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) |

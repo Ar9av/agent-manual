@@ -40,7 +40,8 @@ irm https://static.devin.ai/cli/setup.ps1 | iex
 |------|-------|---------|
 | `~/.config/devin/config.json` | Global (Unix) | User settings |
 | `%APPDATA%\devin\config.json` | Global (Windows) | User settings |
-| `.devin/config.json` | Project | Project config, MCP, permissions |
+| `.devin/config.json` | Project | Project config, permissions |
+| `.devin/mcp_config.json` | Project | Shared MCP servers |
 | `.devin/config.local.json` | Project (git-ignored) | Personal overrides |
 | `.devin/hooks.v1.json` | Project | Lifecycle hooks (recommended standalone file) |
 | `.devin/skills/` | Project | Custom skill definitions |
@@ -163,12 +164,6 @@ Run `/hooks` slash command inside Devin CLI to list all active hooks and their s
 ```json
 {
   "model": "claude-opus-4",
-  "mcpServers": {
-    "my-server": {
-      "command": "node",
-      "args": ["./mcp/server.js"]
-    }
-  },
   "permissions": {
     "allow": ["Exec(git)", "Read(src/**)"],
     "deny": ["Exec(rm)"]
@@ -195,7 +190,25 @@ Permission rules use scopes, not tool names: `Read(glob)`, `Write(glob)`, `Exec(
 
 ## MCP Support
 
-Configure under `mcpServers` in `config.json`. Supports all standard MCP server types, including OAuth and legacy SSE protocol.
+Supports all standard MCP server types, including OAuth and legacy SSE protocol. Servers live in a dedicated file per scope (`devin mcp add -s <scope>`):
+
+| Scope | File |
+|---|---|
+| `local` (default) | `.devin/mcp_config.local.json` (gitignored) |
+| `project` | `.devin/mcp_config.json` |
+| `user` | `~/.config/devin/mcp_config.json` (`%APPDATA%\devin\mcp_config.json` on Windows) |
+
+Older builds used `mcpServers` in `.devin/config.json`; those entries migrate on startup.
+
+- MCP tool calls prompt for approval by default. The docs mention no separate approval for connecting a project server.
+- Permission matchers: `mcp__server__tool`, `mcp__server__*`, `mcp__*`. Per server, `disabled` skips it and `disabledTools` hides individual tools.
+- To block built-ins, deny them by name: `"deny": ["edit", "exec"]`. Deny always wins over allow.
+
+## Headless Use
+
+- `devin -p "<prompt>"` prints the answer and exits. It fails in an untrusted directory unless you pass `--respect-workspace-trust false`.
+- Since v3000.12.17, `-p` continues to an answer after denying a call that would need approval.
+- `devin acp` reads `WINDSURF_API_KEY`, otherwise the credentials from `devin auth login`. Over SSH, `devin auth login --force-manual-token-flow` lets you paste a token.
 
 ## Skills
 
@@ -251,7 +264,9 @@ Test with a deny-everything hook before relying on either. Checked 2026-12-15.
 | CLI docs (main) | https://docs.devin.ai/cli | 2026-07-23 | [official] |
 | Hooks overview (10 events, exit codes, timeouts/unreadable output don't block, seconds timeout, `.claude/` loading, `exec` matcher) | https://docs.devin.ai/cli/extensibility/hooks/overview | 2026-12-15 | [official] |
 | Lifecycle hooks (event list, stdin fields, SessionStart/Stop block, PreCompact, SessionTitle, tool names) | https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks | 2026-12-15 | [official] |
-| Permissions (`Exec`/`Read`/`Write`/`Fetch` scopes) | https://docs.devin.ai/cli/reference/permissions.md | 2026-12-15 | [official] |
-| Stable changelog | https://docs.devin.ai/cli/changelog/stable | 2026-07-23 | [official] |
+| Permissions (`Exec`/`Read`/`Write`/`Fetch` scopes, whole-tool deny, MCP matchers) | https://docs.devin.ai/cli/reference/permissions.md | 2026-12-22 | [official] |
+| MCP configuration (files per scope, `disabledTools`) | https://docs.devin.ai/cli/extensibility/mcp/configuration.md | 2026-12-22 | [official] |
+| Commands (`-p`, `acp`, `auth login`) | https://docs.devin.ai/cli/reference/commands.md | 2026-12-22 | [official] |
+| Stable changelog | https://docs.devin.ai/cli/changelog/stable | 2026-12-22 | [official] |
 | Unofficial PyPI package (NOT official) | https://pypi.org/project/devin-cli/ | 2026-07-23 | [third-party] |
 | Unofficial PyPI source (NOT official) | https://github.com/revanthpobala/devin-cli | 2026-07-23 | [third-party] |
