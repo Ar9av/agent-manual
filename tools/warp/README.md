@@ -118,7 +118,10 @@ Warp supports MCP servers natively for local agents, and (via Oz) for cloud agen
 | File | Scope |
 |------|-------|
 | `~/.warp/.mcp.json` | Global |
-| `.warp/.mcp.json` | Project |
+| `.warp/.mcp.json` | Project (desktop app only) |
+| `~/.warp_cli/.mcp.json` (macOS), `~/.config/warp-terminal/cli/.mcp.json` (Linux), `%LOCALAPPDATA%\warp\Warp\config\cli\.mcp.json` (Windows) | Global, Warp Agent CLI (`warp`) |
+
+The `warp` CLI reads only its own global file; project-scoped MCP files are not detected. Its execution profile takes `mcp_permissions` (default `agent_decides`), `mcp_allowlist` and `mcp_denylist`. `mcp_denylist` forces a prompt rather than blocking: the shipped schema describes it as "MCP server IDs that must require approval" (runtime behaviour not tested).
 
 Warp also reads compatible third-party MCP config formats for interop: `~/.claude.json`/`.mcp.json` (Claude Code), `~/.codex/config.toml`/`.codex/config.toml` (Codex), and `~/.agents/.mcp.json`/`.agents/.mcp.json` (generic agents dir).
 
@@ -187,4 +190,6 @@ Warp does not document discrete "subagent" profile files akin to Devin's `.devin
 | URL moves: `/agent-platform/…` → `/agents/…`, `/reference/cli/` → `/agents/cli/oz-cli/`, profiles page → `/agents/capabilities/agent-profiles-permissions/` | https://docs.warp.dev/agents/ | 2026-12-15 | [official] |
 | Rules: case-insensitive `AGENTS.md`/`WARP.md` discovery, `WARP.md` wins when both exist | https://docs.warp.dev/agents/capabilities/rules/ | 2026-12-15 | [official] |
 | Warp Agent CLI (install, `settings.toml` paths, execution profiles, Oz CLI now legacy) | https://docs.warp.dev/agents/cli/ | 2026-12-15 | [official] |
+| Warp Agent CLI configuration (global MCP file only, per-OS paths) | https://docs.warp.dev/agents/cli/configuration/ | 2026-12-22 | [official] |
+| Execution-profile MCP keys (`oz dump-settings-schema`, desktop app 0.2026.11.18) | local install | 2026-12-22 | [official] (shipped binary) |
 | Full docs export searched for hooks (none for the Warp agent; Factories setup/teardown hooks only) | https://docs.warp.dev/llms-full.txt | 2026-12-15 | [official] |

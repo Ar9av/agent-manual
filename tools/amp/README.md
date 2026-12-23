@@ -173,6 +173,8 @@ Individual tools can be disabled via settings:
 { "amp.tools.disable": ["toolname", "builtin:toolname"] }
 ```
 
+`builtin:toolname` disables only the built-in, so an MCP server can still provide a tool with that name. `*` globs work. The setting does not apply to remote MCP definitions.
+
 ## MCP Support
 
 **Yes.** Configured under the `amp.mcpServers` key in `settings.json`/`.jsonc` (same schema as the Amp VS Code extension), or via CLI:
@@ -209,6 +211,8 @@ Config path: `~/.config/amp/settings.json` (global) or `.amp/settings.json` (wor
 - `includeTools` (string array of names/glob patterns) filters which tools from a server are exposed — recommended to keep context small.
 - `${VAR_NAME}` syntax expands environment variables inside config values.
 - Load order (highest precedence first): CLI flags (`--mcp-config`) → user/workspace `amp.mcpServers` → skill-declared MCP servers (loaded on demand).
+- `amp.mcpPermissions` allows or rejects servers by `command`/`args` or `url`; first match wins, no match means allowed. It is ignored in workspace settings.
+- MCP tools are named `mcp__<server>__<tool>` in plugin matchers.
 - Enterprise workspaces can enforce an MCP server allowlist.
 
 ## Skills
@@ -260,7 +264,8 @@ There is no separate persistent "subagent profile" config file analogous to Devi
 | Plugin API reference (6-event `PluginEventMap`, `ToolCallResult` actions, `tool.call` scope; moved from `/manual/plugin-api`) | https://ampcode.com/docs/plugin-api | 2026-12-15 | [official] |
 | Plugins guide (locations, precedence, reload, `shell_command`, server-side tools not hooked) | https://ampcode.com/docs/customize/plugins | 2026-12-15 | [official] |
 | Tools (no approval by default; policy via plugin) | https://ampcode.com/docs/tools | 2026-12-15 | [official] |
-| Settings reference (settings keys; workspace-ignored keys) | https://ampcode.com/docs/cli/settings | 2026-12-15 | [official] |
+| Settings reference (settings keys, `builtin:` prefix, `amp.mcpPermissions`, workspace-ignored keys) | https://ampcode.com/docs/cli/settings | 2026-12-22 | [official] |
+| MCP (workspace approval, remote definitions) | https://ampcode.com/docs/customize/mcp | 2026-12-22 | [official] |
 | Appendix (stream-json examples, built-in tool names; now redirects to the bug-report page) | https://ampcode.com/manual/appendix | 2026-07-23 | [official] |
 | Company spinoff announcement | https://ampcode.com/news/amp-inc | 2026-07-23 | [official] |
 | Why Sourcegraph and Amp are becoming independent companies | https://sourcegraph.com/blog/why-sourcegraph-and-amp-are-becoming-independent-companies | 2026-07-23 | [official] |

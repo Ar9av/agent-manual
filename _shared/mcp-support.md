@@ -15,7 +15,7 @@ see `_shared/mcp-tool-substitution.md`.
 | Kimi Code | ✅ Full (registration path unconfirmed — see `_shared/mcp-tool-substitution.md`) | Servers in `mcp.json` (project: `.kimi-code/mcp.json`, active only once the project is trusted; user: `~/.kimi-code/mcp.json`; ❓ also reads Claude-style `.mcp.json`). `config.toml` `[mcp]` holds only global defaults (timeouts, deferred loading). ❓ The official page does not name the top-level key (`mcpServers` assumed) | Live-tested 2026-08-19: none of the three documented `mcp.json` locations got a server connected in the current npm package version — open finding, may need the TUI's `/mcp-config` flow |
 | Factory Droid | ✅ Full | `~/.factory/mcp.json` (user) / `.factory/mcp.json` (project or ancestor folder) → `mcpServers` | Not `settings.json` |
 | OpenCode | ✅ Full | `opencode.json` → `mcp.servers` (V2) | V1 put server names directly under `mcp` |
-| Devin CLI | ✅ Full | `config.json` → `mcpServers` | |
+| Devin CLI | ✅ Full | `.devin/mcp_config.json` (project) / `.devin/mcp_config.local.json` (local) / `~/.config/devin/mcp_config.json` (user) → `mcpServers` | Older `config.json` entries migrate on startup |
 | Cursor | ✅ Full | `.cursor/mcp.json` | GUI toggle in Settings > Tools & MCP |
 | Hermes | ✅ Full | `cli-config.yaml` → `mcp_servers` | |
 | GitHub Copilot | ✅ Full | CLI: `.mcp.json` or `.github/mcp.json` (project) / `~/.copilot/mcp-config.json` (user) | Project definitions win on a name clash. ❓ VS Code Chat uses its own MCP config; not re-checked here |
@@ -33,7 +33,7 @@ see `_shared/mcp-tool-substitution.md`.
 | Continue CLI | ✅ Full | `.continue/mcpServers/*.yaml` or `*.json` | stdio/sse/streamable-http |
 | Auggie CLI | ✅ Full | `settings.json` → `mcpServers`, or `--mcp-config` | Also `--mcp` (acts as MCP server) and `--acp` mode |
 | Qwen Code | ✅ Full | `settings.json` → `mcpServers` | stdio/HTTP/SSE, OAuth support |
-| Warp | ✅ Full | `.warp/.mcp.json` (project) / `~/.warp/.mcp.json` (global) | Also reads Claude Code/Codex-style MCP config for compat |
+| Warp | ✅ Full | `.warp/.mcp.json` (project) / `~/.warp/.mcp.json` (global) | Desktop app also reads Claude Code/Codex-style MCP config. The `warp` CLI reads only `~/.warp_cli/.mcp.json` (macOS) or `~/.config/warp-terminal/cli/.mcp.json` (Linux) |
 | Cline | ✅ Full | `~/.cline/data/settings/cline_mcp_settings.json` (CLI, live-verified v3.0.55) / `cline_mcp_settings.json` (extension) | Docs elsewhere say `~/.cline/mcp.json` — that path is stale for the CLI |
 | Kilo Code | ✅ Full | `kilo.jsonc` → `mcp` | Servers also installable from Kilo Marketplace |
 | Junie | ✅ Full | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) | All MCP tools trusted; no per-tool allowlisting yet |

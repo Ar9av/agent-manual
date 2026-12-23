@@ -17,9 +17,14 @@
 
 ## Installation
 
-**macOS / Linux (beta only — no Windows support documented):**
+**macOS / Linux:**
 ```sh
 curl -fsSL https://dev.meta.ai/install.sh | bash
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://dev.meta.ai/install.ps1 | iex
 ```
 
 Verify install:
@@ -27,7 +32,7 @@ Verify install:
 muse --version
 ```
 
-Sign in via browser, or set `META_API_KEY` for non-interactive/CI/headless environments.
+Sign in via browser, or set `META_API_KEY` for non-interactive/CI/headless environments (`muse auth set` stores a key). An API key takes priority over a browser sign-in.
 
 Scaffold a project instruction file:
 ```sh
@@ -135,7 +140,9 @@ Muse Code's docs nav lists MCP among "Extending and automating" features alongsi
   ```
 - **Transport types supported:** `"stdio"` (with `command`, `args`, `env`) and `"streamable_http"` (with `url`, `headers`) — no `sse` transport documented.
 - **Other fields:** `enabled`, `mode` (defaults to `"required"`; set `"optional"` for a skippable server), and an optional `framing` field.
-- **Project vs. user scope:** The docs do not distinguish a separate project-level MCP config from the user-level `settings.json` — as documented, MCP servers appear to be a single (user-level) settings block, not a repo-committed file. ❓ Worth re-checking if a project-level override surfaces later.
+- **Project vs. user scope:** The docs do not distinguish a separate project-level MCP config from the user-level `settings.json` — as documented, MCP servers appear to be a single (user-level) settings block, not a repo-committed file. ❓ Worth re-checking if a project-level override surfaces later (still none on 2026-12-22).
+- **Naming and selection:** `run.toolset` selects MCP tools by full name (`mcp__docs__search`) or with a trailing `*`. If a selected tool is missing, the run stops before contacting the model. ❓ The docs don't say whether it also restricts built-in tools.
+- **Approval:** under `on-request`, a tool its server declares read-only runs without a prompt. MCP tools are not sandboxed. `muse exec` has nobody to answer prompts, so choose `--disable-approval` (keeps the sandbox) or `--yolo` (removes both) in advance.
 
 Separately, Meta's **Model API** (the underlying model-serving product, distinct from the Muse Code harness) is documented as drop-in compatible with the OpenAI SDK, Anthropic SDK, and other agent CLIs (OpenCode, Claude Code) — this is an API-compatibility feature, not Muse Code's own MCP client config.
 
@@ -175,7 +182,7 @@ An append-only local event log records every model call, tool run, approval, and
 ## Notes
 
 - This is a **doc-only research pass** — Muse Code was not installed or live-tested; nothing here reflects hands-on verification.
-- Muse Code entered public beta August 5, 2026 (macOS/Linux only); Windows support is not mentioned in any official source found.
+- Muse Code entered public beta August 5, 2026 (macOS/Linux at launch); the docs now list a Windows installer.
 - Underlying model: `muse-spark-1.2` (default). A rate-limited `muse-spark-1.2-contributor` tier is also referenced, available in select countries.
 - Pricing (Model API, which Muse Code runs on), standard tier: $0.15 / 1M cached input tokens, $1.25 / 1M input tokens, $4.25 / 1M output tokens; zero-data-retention available on request via Meta sales. Contributor tier (data used "to improve our products"), re-confirmed on the product page: $0.002 / 1M cached input, $0.10 / 1M input, $0.20 / 1M output — press coverage (VentureBeat) separately describes this tier as "$0.30 per million total tokens," likely a blended/rounded figure rather than the per-type breakdown above.
 - Meta positions Muse Code directly against Anthropic's Claude Code and OpenAI's Codex CLI.
@@ -193,6 +200,8 @@ An append-only local event log records every model call, tool run, approval, and
 | Configuration and context (settings.json, AGENTS.md/CLAUDE.md, memory system) | https://dev.meta.ai/docs/muse-code/configuration.md | 2026-08-15 | [official] |
 | Extending and automating (hooks, MCP, skills, subagents) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/extending.md | 2026-08-15 | [official] |
 | Extending and automating, re-checked (17 hook events, `SessionEnd` observational, `PostToolBatch` can block, hooks run outside sandbox, malformed project file loads no handlers) | https://dev.meta.ai/docs/muse-code/extending.md | 2026-12-15 | [official] |
+| Authentication (`META_API_KEY`, `muse auth set`, CI) | https://dev.meta.ai/docs/muse-code/auth.md | 2026-12-22 | [official] |
+| Extending, re-checked (`run.toolset`, MCP approval, headless flags) | https://dev.meta.ai/docs/muse-code/extending.md | 2026-12-22 | [official] |
 | Permissions and safety (approval modes, sandboxing) — **now confirmed reachable** | https://dev.meta.ai/docs/muse-code/permissions.md | 2026-08-15 | [official] |
 | GitHub org (cookbook repos only, not Muse Code source) | https://github.com/meta-models | 2026-08-15 | [github] |
 | Meta ToS (policy center, linked from product page) | https://www.facebook.com/policies_center/ | 2026-08-15 | [official] |
