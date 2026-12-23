@@ -38,7 +38,7 @@ see `_shared/mcp-tool-substitution.md`.
 | Kilo Code | ✅ Full | `kilo.jsonc` → `mcp` | Servers also installable from Kilo Marketplace |
 | Junie | ✅ Full | `.junie/mcp/mcp.json` (project) / `~/.junie/mcp/mcp.json` (user) | All MCP tools trusted; no per-tool allowlisting yet |
 | Grok Build | ✅ Full | `~/.grok/config.toml` / `.grok/config.toml` → `[mcp_servers.*]` | Compat fallback: `.mcp.json`, `.cursor/mcp.json`, `~/.claude.json` |
-| Muse Code | ✅ Full | `~/.config/muse/settings.json` → `mcp_servers` | Transports: `stdio`, `streamable_http` (no `sse`) |
+| Muse Code | ✅ Full | `~/.config/muse/settings.json` → `mcp_servers` (user) / `.mcp.json` (project) | Transports: `stdio`, `streamable_http` (no `sse`). No server loads in an untrusted workspace |
 | DeepSeek Harness | ✅ Full | `cordis.yml` via `@deepseek-ai/dsh-mcp-client` plugin | One plugin instance = one server; stdio + streamable-http |
 | jcode | ✅ Full | `~/.jcode/mcp.json` (global) / `.jcode/mcp.json` (project) | Accepts both `mcpServers` and legacy `servers` key |
 | Paseo | ✅ Both directions | `~/.paseo/config.json` → `daemon.mcp` (server); `agents.providers` / `agent.create` hook → `mcpServers` (injector) | Orchestrator: serves its own agent/workspace/terminal/schedule tool catalog to launched agents (`injectIntoAgents`, default off); narrow per provider with `paseoTools` |
