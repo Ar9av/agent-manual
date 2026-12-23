@@ -108,23 +108,18 @@ Requires HTTPS (except localhost; set `COPILOT_HOOK_ALLOW_LOCALHOST=1` to enable
   "disableAllHooks": false,
   "hooks": {
     "preToolUse": [
-      {
-        "matcher": "bash",
-        "hooks": [
-          { "type": "command", "bash": "./hooks/validate.sh", "timeoutSec": 30 }
-        ]
-      }
+      { "type": "command", "matcher": "bash", "bash": "./hooks/validate.sh", "timeoutSec": 30 }
     ],
     "postToolUse": [
-      {
-        "hooks": [{ "type": "command", "bash": "./hooks/audit.sh" }]
-      }
+      { "type": "command", "bash": "./hooks/audit.sh" }
     ]
   }
 }
 ```
 
-`matcher` is an anchored regex on `toolName` (compiled as `^(?:PATTERN)$`). Empty string matches all tools. The Copilot CLI shell tools are `bash` (Unix) and `powershell` (Windows). With PascalCase events, Claude-style matchers apply and the hook sees Claude tool names such as `Bash` and `Edit`.
+Entries are **flat**: `matcher` sits on the hook itself. GitHub's reference does not document Claude's nested `{ "matcher", "hooks": [...] }` form for these files (❓ whether the CLI accepts it).
+
+With camelCase events, `matcher` is an anchored regex on `toolName` (compiled as `^(?:PATTERN)$`). **Omit it to match all tools.** Don't use `"*"`: it is not a valid regex, and an entry with an invalid regex is skipped, so a guard would never run. The Copilot CLI shell tools are `bash` (Unix) and `powershell` (Windows). With PascalCase `PreToolUse` and `PermissionRequest`, Claude-style matchers apply (`*` or an empty value matches all) and the hook sees Claude tool names such as `Bash` and `Edit`.
 
 ### Exit Code Behavior (command hooks)
 
@@ -273,7 +268,7 @@ Cloud agent sessions run autonomously. Hooks load only from `.github/hooks/*.jso
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Hooks concepts (cloud agent) | https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-hooks | 2026-06-13 | [official] |
-| Hooks reference (re-checked: exit 2 / crash denies on preToolUse, timeouts fail open, `timeoutSec` 30, `bash`/`powershell` tool names, policy paths, `.claude/settings*.json` read) | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-15 | [official] |
+| Hooks reference (re-checked: exit 2 / crash denies on preToolUse, timeouts fail open, `timeoutSec` 30, `bash`/`powershell` tool names, policy paths, `.claude/settings*.json` read; flat entry format and matcher rules re-read 2026-12-22) | https://docs.github.com/en/copilot/reference/hooks-reference | 2026-12-22 | [official] |
 | VS Code agent hooks (Preview, `chat.useClaudeHooks`) | https://code.visualstudio.com/docs/agent-customization/hooks | 2026-12-15 | [official] |
 | Use hooks (CLI) | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks | 2026-07-23 | [official] |
 | Use hooks (cloud agent) | https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/use-hooks | 2026-06-13 | [official] |
