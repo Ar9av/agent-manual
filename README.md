@@ -164,8 +164,8 @@ How the same lifecycle moment is named across tools:
 | Agent turn ends | `Stop` | `Stop` | `AfterAgent` | `agentStop` | `Stop` | `Stop` | `stop` | `Stop` | — | — | `Stop` | `Stop` | `turn_end` | `Stop` |
 | Subagent starts | `SubagentStart` | `SubagentStart` | — | `subagentStart` | `SubagentStart` | — | `subagentStart` | — | — | — | — | `SubagentStart` | — | `SubagentStart` |
 | Session starts | `SessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `SessionStart` | `sessionStart` | `SessionStart` | `session.created` | — | `SessionStart` | `SessionStart` | `session_start` | `SessionStart` |
-| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | — | — | `SessionEnd` | `SessionEnd` | `session_end` | `SessionEnd` |
-| Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | `PreCompact` | — | `PreCompact` ❓ | — | `PreCompact` | — | `PreCompact` |
+| Session ends | `SessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `SessionEnd` | `sessionEnd` | `SessionEnd` | `session.deleted` | `SessionShutdown` (CLI/SDK) | `SessionEnd` | `SessionEnd` | `session_end` | `SessionEnd` |
+| Context compacted | `PreCompact` | `PreCompact` | `PreCompress` | `preCompact` | `PreCompact` | `PreCompact` | `preCompact` | `PreCompact` | — | — (`PreCompact` not wired) | — | `PreCompact` | — | `PreCompact` |
 | Permission request | `PermissionRequest` | `PermissionRequest` | — | `permissionRequest` | `PermissionRequest` | — | — | `PermissionRequest` | — | — | `PermissionRequest` | `PermissionDenied` | — | `PermissionRequest` |
 | LLM call | — | `PreModelRequest` / `PostModelRequest` | `BeforeModel` / `AfterModel` | — | — | — | — | — | — | — | — | — | — | `PreLLMCall` / `PostLLMCall` |
 | Notification | `Notification` | — | `Notification` | `notification` | `Notification` | `Notification` | — | — | — | — | — | `Notification` | — | `Notification` |

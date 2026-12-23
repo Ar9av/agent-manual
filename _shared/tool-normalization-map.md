@@ -19,7 +19,7 @@ Modeled on the normalized event schema used by adapters like `_normalize_claude`
 
 Tools whose *only* function is control-flow inside the harness (ask-user, plan-mode toggles, background-job polling) are still listed under `other` for completeness, tagged with what they actually do, since a security/audit layer usually still wants visibility into them even though they aren't file/shell/network primitives.
 
-**Adapter status** — of the 50 tools tracked in this repo, Prismor's `runtime/hooks.py` currently ships live adapters for **Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor, OpenClaw, and Hermes** (7/50 — plus Windsurf and Grok CLI, which aren't tracked in this repo). The other sections below are unmapped in Prismor today, and the tools added since September 2026 have no section here yet; this table is the input for scoping those adapters the way PR #247 scoped Gemini.
+**Adapter status** — of the 50 tools tracked in this repo, Prismor's `runtime/hooks.py` currently ships live adapters for **Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor, OpenClaw, and Hermes** (7/50 — plus Windsurf, which has no page of its own here, and Grok CLI). The other sections below are unmapped in Prismor today, and the tools added since September 2026 have no section here yet; this table is the input for scoping those adapters the way PR #247 scoped Gemini.
 
 ---
 
@@ -701,23 +701,23 @@ The minimal Pi-lineage core — the same primitives as omp without the `grep`/`t
 
 ## Cross-agent frequency (how common is each `other:*` sub-tag)
 
-Counted mechanically from the sections above — how many of the 34 agents have at least one tool in each `other:*` bucket. Useful for prioritizing which sub-categories deserve their own top-level normalized type if this taxonomy gets extended.
+Counted mechanically from the sections above — how many of the 39 agents have at least one tool in each `other:*` bucket. Useful for prioritizing which sub-categories deserve their own top-level normalized type if this taxonomy gets extended.
 
 | Sub-tag | Agents where it appears |
 |---|---|
-| `other:search` (glob/grep/list/semantic search) | **24** — Claude Code, GitHub Copilot CLI / VS Code, Gemini CLI, Cursor, OpenClaw, Hermes Agent, Factory Droid, Kiro IDE / CLI, Kimi Code CLI, Aider, Google Antigravity, Amp, Goose, Crush, Continue CLI, Auggie CLI, Warp (Agent Mode), Cline, Junie, Grok Build, jcode, DeepSeek Harness, Kilo Code, oh-my-pi |
-| `other:todo` (task lists) | **18** — Claude Code, Codex CLI, Hermes Agent, Factory Droid, Kiro IDE / CLI, Kimi Code CLI, Amazon Q Developer CLI, Amp, Goose, OpenHands, Crush, Continue CLI, Auggie CLI, Qwen Code, jcode, DeepSeek Harness, Kilo Code, oh-my-pi |
-| `other:mcp_passthrough` (MCP server tools) | **15** — Factory Droid, Kiro IDE / CLI, Amp, OpenHands, Crush, Auggie CLI, Qwen Code, Warp (Agent Mode), Cline, Junie, Grok Build, Muse Code, DeepSeek Harness, Kilo Code, QM |
-| `other:elicitation` (ask-user) | **12** — Claude Code, Gemini CLI, Cursor, Hermes Agent, Kimi Code CLI, Crush, Continue CLI, Cline, Junie, jcode, DeepSeek Harness, Kilo Code |
+| `other:search` (glob/grep/list/semantic search) | **25** — Claude Code, GitHub Copilot CLI / VS Code, Gemini CLI, Cursor, Hermes Agent, Devin CLI, Factory Droid, Kiro IDE / CLI, Kimi Code CLI, Aider, Google Antigravity, Amp, Goose, Crush, Continue CLI, Auggie CLI, Warp (Agent Mode), Cline, Junie, Grok Build, jcode, DeepSeek Harness, Kilo Code, oh-my-pi, MiMo Code |
+| `other:todo` (task lists) | **18** — Claude Code, Codex CLI, Hermes Agent, Devin CLI, Factory Droid, Kiro IDE / CLI, Amazon Q Developer CLI, Amp, Goose, OpenHands, Crush, Continue CLI, Auggie CLI, Qwen Code, jcode, DeepSeek Harness, Kilo Code, oh-my-pi |
+| `other:mcp_passthrough` (MCP server tools) | **18** — Devin CLI, Factory Droid, Kiro IDE / CLI, Amp, OpenHands, Crush, Auggie CLI, Qwen Code, Warp (Agent Mode), Cline, Junie, Grok Build, Muse Code, DeepSeek Harness, Kilo Code, QM, Reasonix, MiMo Code |
+| `other:elicitation` (ask-user) | **14** — Claude Code, Gemini CLI, Cursor, Hermes Agent, Devin CLI, Kimi Code CLI, Crush, Continue CLI, Cline, Junie, jcode, DeepSeek Harness, Kilo Code, oh-my-pi |
 | `other:browser` (browser / computer use) | **9** — Codex CLI, Cursor, Hermes Agent, Goose, OpenHands, Warp (Agent Mode), jcode, Muse Code, Kilo Code |
 | `other:session_meta` (session & workspace introspection) | **8** — Gemini CLI, Kiro IDE / CLI, Aider, Continue CLI, Auggie CLI, Warp (Agent Mode), DeepSeek Harness, Kilo Code |
-| `other:skill_invoke` (load/run a skill) | **8** — Claude Code, Gemini CLI, Hermes Agent, Devin CLI, Warp (Agent Mode), Cline, DeepSeek Harness, Kilo Code |
-| `other:messaging` (send messages to humans/agents) | **7** — Hermes Agent, Kiro IDE / CLI, Kimi Code CLI, Amazon Q Developer CLI, Continue CLI, jcode, DeepSeek Harness |
+| `other:skill_invoke` (load/run a skill) | **10** — Claude Code, Gemini CLI, Hermes Agent, Devin CLI, Warp (Agent Mode), Cline, DeepSeek Harness, Kilo Code, oh-my-pi, Reasonix |
+| `other:messaging` (send messages to humans/agents) | **6** — Hermes Agent, Kiro IDE / CLI, Amazon Q Developer CLI, Continue CLI, jcode, DeepSeek Harness |
 | `other:job_control` (background tasks) | **6** — Gemini CLI, Kimi Code CLI, Crush, Continue CLI, jcode, DeepSeek Harness |
 | `other:diagnostics` (LSP/editor errors) | **5** — GitHub Copilot CLI / VS Code, Kiro IDE / CLI, Amp, Crush, DeepSeek Harness |
 | `other:planning` (plan mode) | **5** — Gemini CLI, Kimi Code CLI, Warp (Agent Mode), DeepSeek Harness, Kilo Code |
 | `other:media_gen` (image/video/audio generation) | **4** — Codex CLI, Cursor, Hermes Agent, jcode |
-| `other:reasoning` (explicit think/reason tool) | **3** — Kiro IDE / CLI, Kimi Code CLI, Amazon Q Developer CLI |
+| `other:reasoning` (explicit think/reason tool) | **2** — Kiro IDE / CLI, Amazon Q Developer CLI |
 | `other:self_query` (agent introspects its own config) | **3** — Kiro IDE / CLI, Amazon Q Developer CLI, Crush |
 | `other:vcs` (git operations) | **3** — Aider, Continue CLI, Grok Build |
 | `other:cloud_api` (AWS etc.) | **2** — Kiro IDE / CLI, Amazon Q Developer CLI |
@@ -730,7 +730,7 @@ Counted mechanically from the sections above — how many of the 34 agents have 
 | `other:review` (code review / design feedback) | **1** — Amp |
 | `other:workflow` (workflow engine) | **1** — DeepSeek Harness |
 
-`other:search` and `other:todo` are the strongest candidates for promotion to first-class canonical types — they show up in 24 and 18 of the agents counted above and currently get flattened into the catch-all bucket. `other:mcp_passthrough` is a close third, but it's a passthrough wrapper rather than a distinct action, so it arguably belongs as a *flag* on the inner tool's event rather than a type of its own.
+`other:search` and `other:todo` are the strongest candidates for promotion to first-class canonical types — they show up in 25 and 18 of the agents counted above and currently get flattened into the catch-all bucket. `other:mcp_passthrough` is a close third, but it's a passthrough wrapper rather than a distinct action, so it arguably belongs as a *flag* on the inner tool's event rather than a type of its own.
 
 Counts exclude agents whose docs publish no enumerated tool list at all (OpenCode, Trae/Trae CN, Pi Agent), so a bucket's real reach is a floor, not a ceiling. The six agents added 2026-09-10 (Codewhale, Reasonix, oh-my-pi, MiMo Code, Prime Agent, Tau) contribute observed-live names rather than published tables, so their rows are a floor too — a task that never needed a given tool never revealed its name.
 

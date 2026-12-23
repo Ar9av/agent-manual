@@ -135,7 +135,7 @@ this repo.
       "enabled": true
     }
   },
-  "tools": { "exec": false }
+  "tools": { "exec": false, "exec_command": false, "bash": false }
 }
 ```
 

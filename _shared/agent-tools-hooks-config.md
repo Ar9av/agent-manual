@@ -1194,7 +1194,7 @@ Specialized top-level hook keys (alongside event handlers):
 ### Hook Events (docs: Unix-only, off by default)
 | Event | When | Can Block |
 |-------|------|-----------|
-| `TaskStart` | New task starts | ✅ (`cancel: true`) |
+| `TaskStart` | New task starts | ✅ (`cancel: true`) in VS Code only |
 | `TaskResume` | Task resumed | CLI/SDK only; not wired in the VS Code extension |
 | `TaskCancel` | Task cancelled | ❌ |
 | `TaskComplete` | Task marked complete | ❌ (runs after the task) |
@@ -1543,7 +1543,7 @@ Resolution: **flag > `./reasonix.toml` > `~/.reasonix/config.toml` > defaults.**
 `bash` · `read_file` · `write_file` · `use_capability` (all ✅ live-observed) · `edit_file` / `multi_edit` / `move_file` (doc).
 
 ### Hooks — 14 events, Claude event names but an exit-code contract
-`SessionStart` · `SessionEnd` · `UserPromptSubmit` ✅ · `PreToolUse` ✅ · `PermissionRequest` · `PostToolUse` · `PostToolUseFailure` · `PostLLMCall` · `PreCompact` · `Stop` · `StopFailure` · `SubagentStart` · `SubagentStop` · `Notification`. Only exit 2 denies; a stdout `permissionDecision:"deny"` is ignored.
+`SessionStart` · `SessionEnd` · `UserPromptSubmit` ✅ · `PreToolUse` ✅ · `PermissionRequest` · `PostToolUse` · `PostToolUseFailure` · `PostLLMCall` · `PreCompact` · `Stop` · `StopFailure` · `SubagentStart` · `SubagentStop` · `Notification`. On `PreToolUse` and `UserPromptSubmit`, exit 2, a timeout or a spawn error blocks. A stdout JSON deny is ignored for native hooks and honoured only for hooks imported in Claude format (source).
 
 Project hooks run before global; the first blocking hook stops the rest. ⚠️ Requires a **restart** — `/new` does not re-read hook config. Inspect with `reasonix hook list|status --json`.
 

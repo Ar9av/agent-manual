@@ -62,7 +62,7 @@ Quick reference for where each agentic tool stores its configuration.
 | Claude Code | `.claude/settings.json` |
 | Codex CLI | `.codex/config.toml` |
 | Gemini CLI | `.gemini/settings.json` |
-| Hermes | — (source reads only `~/.hermes/config.yaml` plus a managed scope; `HERMES.md` for project instructions) |
+| Hermes | — (source reads only `~/.hermes/config.yaml` plus a managed scope; project instructions go in `AGENTS.md`) |
 | Kiro | `.kiro/config.yaml` (❓ as above), plus `.kiro/settings/mcp.json`, `.kiro/hooks/`, `.kiro/agents/` |
 | Pi Agent | `.pi/settings.json` |
 | Devin CLI | `config.json` + `hooks.v1.json` |
@@ -167,7 +167,7 @@ These paths are sourced directly from installer scripts and verified directories
 | Amp | `~/.agents/skills/` | `.agents/skills/` |
 | Crush | `~/.config/crush/skills/` (also reads `.claude/skills/` for compat) | `.crush/skills/` |
 | Warp | `~/.agents/skills/` | `.agents/skills/` |
-| OpenHands | ❓ not documented (global) | see [`tools/openhands/`](../tools/openhands/) (`.openhands/microagents/` is deprecated) |
+| OpenHands | `~/.agents/skills/` | `.agents/skills/` (`.openhands/skills/` and `.openhands/microagents/` are deprecated) |
 | Cline | `~/.cline/skills/` | project-level skill directories |
 | Kilo Code | `~/.kilo/skills/<name>/` | `.kilo/skills/<name>/` |
 | Junie | `~/.junie/skills/<name>/SKILL.md` | `.junie/skills/<name>/SKILL.md` (takes precedence) |

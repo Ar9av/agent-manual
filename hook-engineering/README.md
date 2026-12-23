@@ -109,7 +109,7 @@ This table answers the question that matters most for a security hook: **what do
 | Letta Code (hooks deprecated) | **no JSON deny**: exit 2 + stderr only | blocks | runs (source) | runs (source; timeout in ms) | runs | none | no |
 | Freehand | **no JSON**: any non-zero `pre_bash` exit blocks | blocks | **blocks** | **blocks** (15 s) | n/a | already fail-closed | no |
 | OpenHands | `{"decision":"deny","reason":"…"}` | blocks; a stdout `allow` can't undo it (source) | runs | runs (source) | ❓ | none found | ❓ |
-| Hermes (shell hooks) | `{"decision":"block","reason":"…"}` | blocks | ❓ | ❓ | ❓ | plugin `pre_tool_call` already fails closed | ❓ |
+| Hermes (shell hooks) | `{"decision":"block","reason":"…"}` | blocks | runs | runs (60 s) | runs | `fail_closed: true` (`pre_tool_call` only) | no; `{"action":"approve"}` escalates |
 | OpenClaw (in-process) | return `{ block: true }` from `before_tool_call` | n/a | **blocks** on throw | **blocks** | n/a | already fail-closed | — |
 | Pi (in-process) | return `{ block: true, reason }` from `tool_call` | n/a | **blocks** on throw | no handler timeout | n/a | already fail-closed | — |
 | oh-my-pi (in-process) | return `{ block: true, reason }` from `tool_call` | n/a | **blocks** on throw | **blocks** (30 s) | n/a | already fail-closed | — |
@@ -209,7 +209,7 @@ These are calls that never reach your pre-tool hook. A policy that relies only o
 | Antigravity | `run_command` with `RunPersistent:true`, then `manage_task` `send_input`: the later commands never pass `CommandLine` | include `manage_task` in the matcher (claw-hooks) |
 | Devin CLI | `write_to_process` input to an interactive shell; MCP through `mcp_call_tool` | screen `write_to_process` and unpack `mcp_call_tool` |
 | Cursor | The `AskQuestion` tool fires no hooks. Cloud agents lack `sessionStart`, `sessionEnd` and the MCP events | — |
-| Cursor CLI | `beforeReadFile` runs **after** the file has been read (bundle read, Prismor survey) | a sandbox for reads |
+| Cursor CLI | ❓ `beforeReadFile` may run **after** the file has been read (CLI bundle read, Prismor survey; the official docs say before) | a sandbox for reads |
 | OpenCode | Code mode: model-written JS calls MCP tools, and each nested call reuses the outer call ID | key on input, not call ID |
 | OpenClaw | With Claude-CLI OAuth model auth, the tool loop runs inside Claude Code and **no OpenClaw tool hooks fire** | govern Claude Code too |
 | Copilot CLI | Hooks run in order and stop at the first deny, so a logger after a gate never sees the blocked call. `userPromptSubmitted` output is dropped | put loggers first |
