@@ -93,6 +93,7 @@ Sources: [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hook
 | AutoGPT | AutoGPT Platform | Significant Gravitas | Agent building/deployment platform | Python (core), TypeScript (UI) | `curl -fsSL https://setup.agpt.co/install.sh \| bash` |
 | n8n | n8n | n8n GmbH | Workflow automation platform with AI Agent nodes | TypeScript | `npm install n8n -g` |
 | Herdr | Herdr | herdrdev | Terminal-based agent multiplexer / orchestration platform | Rust | `curl -fsSL https://herdr.dev/install.sh \| sh` |
+| RocketRide | RocketRide | RocketRide | AI meta-harness / runtime | Python, TypeScript | `pip install rocketride` / `npm install rocketride` |
 
 ## Comparison
 
@@ -142,6 +143,7 @@ Sources: [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hook
 | AutoGPT | Agent building and deployment platform | Conversational/visual agent builder, scheduled/triggered/on-demand execution, 45+ integrations, 100+ model support, agent marketplace, dashboard; the older `classic/` autonomous-loop package is retired | https://github.com/Significant-Gravitas/AutoGPT |
 | n8n | Workflow automation platform with a native AI Agent node | LangChain-powered "Tools Agent" node consolidating ReAct/Plan-and-Execute patterns, dedicated memory nodes (Simple/Window Buffer Memory); core identity remains general workflow automation, not a dedicated agent framework | https://docs.n8n.io/ |
 | Herdr | Terminal multiplexer that runs and manages many coding agents from one session | Persistent PTY sessions that survive detach/SSH disconnect, real terminal panes with mouse support/tabs/workspaces, per-agent state tracking (blocked/working/done/idle), pure socket API so agents can spawn panes and coordinate with each other, plugin marketplace, single Rust binary; works with 150+ terminal-based coding agents out of the box | https://herdr.dev/ |
+| RocketRide | Open source AI meta-harness for companies and pro-builders building durable AI agents at production scale | C++ runtime, Python and TypeScript SDKs, CLI, built-in MCP server, visual builder, 20 model providers as nodes, local models through Ollama, MIT license | https://docs.rocketride.ai |
 
 ## Notes By Project
 
@@ -434,6 +436,13 @@ Sources: [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hook
 - Distinct from the agent frameworks/SDKs above — it doesn't build or run agent logic itself, it's session/process orchestration for existing terminal-based agents. Ships as a single Rust binary; extensible via a community plugin marketplace (GitHub-tagged `herdr-plugin`).
 - No pip/npm package — install via curl script, Homebrew, mise, or direct binary download; Windows support is beta.
 
+### RocketRide
+
+- RocketRide is an open source AI meta-harness with an enterprise-grade runtime built on C++, for companies and pro-builders building durable AI agents at production scale.
+- Agents and MCP tools can be built, tested and run from Python, TypeScript, a CLI or an MCP server, with any model and no vendor lock-in.
+- CrewAI, LangChain, LlamaIndex and Deep Agents agents run as nodes next to RocketRide's own agent.
+- Official repo: `github.com/rocketride-org/rocketride-server` (MIT license).
+
 ## Sources
 
 | Project | Source | Fetched | Label |
@@ -485,3 +494,4 @@ Sources: [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hook
 | Microsoft Agent Framework | https://github.com/microsoft/agent-framework | 2026-08-15 | [github] |
 | Microsoft Agent Framework | https://devblogs.microsoft.com/agent-framework/the-microsoft-agent-framework-harness-is-now-released/ | 2026-08-15 | [official] |
 | Microsoft Agent Framework | https://devblogs.microsoft.com/agent-framework/agent-frameworks-orchestration-patterns-reach-1-0/ | 2026-08-15 | [official] |
+| RocketRide | https://docs.rocketride.ai | 2026-12-24 | [official] |
