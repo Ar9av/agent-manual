@@ -32,7 +32,7 @@ Status marks (checked 2026-12-15; each tool page cites the source): ⛔ disconti
 | [Gemini CLI](tools/gemini-cli/) ⚠️ partly superseded by Antigravity CLI (2026-06-18, consumer tiers) | Google | JSON | ✅ Full (11 events) | ✅ | [geminicli.com/docs](https://geminicli.com/docs) |
 | [Factory Droid](tools/factory-droid/) | Factory.ai | JSON | ✅ Full (9 events) | ✅ | [docs.factory.ai](https://docs.factory.ai) |
 | [Kiro IDE/CLI](tools/kiro/) | Amazon (AWS) | JSON (`.kiro/hooks/*.json`) | ✅ Full (17 IDE triggers; CLI V3 PascalCase events) | ✅ | [kiro.dev/docs](https://kiro.dev/docs) |
-| [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full (20 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
+| [Kimi Code](tools/kimi-code/) | Moonshot AI | TOML | ✅ Full (21 events) | ✅ | [kimi.com/code/docs](https://www.kimi.com/code/docs/en/kimi-code-cli/) |
 | [Grok Build Desktop (formerly Cursor)](tools/cursor/) 🔁 | Grok Build (formerly Cursor / Anysphere) | JSON | ✅ Full (21 events) | ✅ | [docs.grok.com/build/agents-window/hooks](https://docs.grok.com/build/agents-window/hooks) (redirected from cursor.com/docs/hooks) |
 | [Hermes](tools/hermes/) | NousResearch | YAML | ✅ Full (shell hooks + ~50 plugin events; plugin `pre_tool_call` fails closed) | ✅ | [hermesagent.com](https://hermesagent.com/) |
 | [Devin CLI + Devin Desktop (ex-Windsurf)](tools/devin-cli/) | Cognition AI | JSON | ✅ Full (10 events) | ✅ | [docs.devin.ai/cli/extensibility/hooks](https://docs.devin.ai/cli/extensibility/hooks/overview) |

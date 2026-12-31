@@ -424,7 +424,7 @@ Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes
 
 ### Hook Events
 
-The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `SessionHeartbeat`, `TaskStarted`) with no Beta notice; hooks live only in user-level `~/.kimi-code/config.toml` (no project hook file). See [`tools/kimi-code/`](../tools/kimi-code/). [official, fetched 2026-12-15]
+The official page now lists 21 events (adds `UserPromptQueued`, `TurnStarted`, `SessionHeartbeat`, `TaskStarted`, `PostToolBatch`) with no Beta notice; hooks live only in user-level `~/.kimi-code/config.toml` (no project hook file). See [`tools/kimi-code/`](../tools/kimi-code/). [official, fetched 2026-12-31]
 
 | Event | When | Can Block | Stdin fields |
 |-------|------|-----------|-------------|

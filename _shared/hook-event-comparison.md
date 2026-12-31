@@ -177,7 +177,7 @@ Files you place in a repo to give the agent persistent natural-language instruct
 | Codex CLI | https://learn.chatgpt.com/docs/hooks | 2026-12-15 | [official] |
 | Gemini CLI | https://geminicli.com/docs/hooks | 2026-12-15 | [official] |
 | Kiro | https://kiro.dev/docs/hooks | 2026-06-26 | [official] |
-| Kimi Code | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-15 | [official] |
+| Kimi Code | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-31 | [official] |
 | Factory Droid | https://docs.factory.com/harness/hooks | 2026-12-15 | [official] |
 | Hermes | https://hermes-agent.nousresearch.com/docs/hooks | 2026-06-26 | [official] |
 | Cursor | https://docs.grok.com/build/agents-window/hooks (redirected from cursor.com/docs/hooks) | 2026-12-15 | [official] |
