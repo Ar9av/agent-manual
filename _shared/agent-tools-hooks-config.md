@@ -597,7 +597,7 @@ Names follow `tools/toolsets.py` on 2026-12-22. ❓ `ha_*`, `spotify_*`, `yb_*`,
 
 **RESOLVED CONFLICT:** Both `pre_tool_call`/`post_tool_call` AND `pre_llm_call`/`post_llm_call` exist — they are different lifecycle stages.
 
-**Plugin hooks** (registered via `ctx.register_hook()` in Python plugins):
+**Plugin hooks** (registered in Python plugins via `@plugin.on(...)`; legacy `ctx.register_hook()` is deprecated):
 | Event | When | Can Block | Return |
 |-------|------|-----------|--------|
 | `pre_tool_call` | Before tool execution | ✅ | `{"action": "block", "message": str}` |
