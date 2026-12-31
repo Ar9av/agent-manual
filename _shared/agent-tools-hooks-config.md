@@ -424,7 +424,7 @@ Override global dir with `KIMI_CODE_HOME`. Use `/reload` to apply config changes
 
 ### Hook Events
 
-The official page now lists 20 events (adds `UserPromptQueued`, `TurnStarted`, `SessionHeartbeat`, `TaskStarted`) with no Beta notice; hooks live only in user-level `~/.kimi-code/config.toml` (no project hook file). See [`tools/kimi-code/`](../tools/kimi-code/). [official, fetched 2026-12-15]
+The official page now lists 21 events (adds `UserPromptQueued`, `TurnStarted`, `SessionHeartbeat`, `TaskStarted`, `PostToolBatch`) with no Beta notice; hooks live only in user-level `~/.kimi-code/config.toml` (no project hook file). See [`tools/kimi-code/`](../tools/kimi-code/). [official, fetched 2026-12-31]
 
 | Event | When | Can Block | Stdin fields |
 |-------|------|-----------|-------------|
@@ -597,7 +597,7 @@ Names follow `tools/toolsets.py` on 2026-12-22. ❓ `ha_*`, `spotify_*`, `yb_*`,
 
 **RESOLVED CONFLICT:** Both `pre_tool_call`/`post_tool_call` AND `pre_llm_call`/`post_llm_call` exist — they are different lifecycle stages.
 
-**Plugin hooks** (registered via `ctx.register_hook()` in Python plugins):
+**Plugin hooks** (registered in Python plugins via `@plugin.on(...)`; legacy `ctx.register_hook()` is deprecated):
 | Event | When | Can Block | Return |
 |-------|------|-----------|--------|
 | `pre_tool_call` | Before tool execution | ✅ | `{"action": "block", "message": str}` |

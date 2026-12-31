@@ -57,7 +57,7 @@ Hermes provides three hook systems at different lifecycle points:
 | System | Registration | Scope | Purpose |
 |--------|--------------|-------|---------|
 | Shell hooks | `hooks:` block in `~/.hermes/config.yaml` | CLI + Gateway | Drop-in scripts: blocking, formatting, context injection |
-| Plugin hooks | `ctx.register_hook()` in plugin | CLI + Gateway | Tool interception, metrics, guardrails |
+| Plugin hooks | `@plugin.on(...)` in plugin (legacy `ctx.register_hook()` deprecated) | CLI + Gateway | Tool interception, metrics, guardrails |
 | Gateway hooks | `HOOK.yaml` + `handler.py` in `~/.hermes/hooks/` | Gateway only | Logging, alerts, webhooks |
 
 Shell hooks require no Python authoring — they run as subprocesses and communicate over stdin/stdout JSON.
@@ -217,7 +217,7 @@ Place `AGENTS.md` at repo root for persistent natural-language instructions that
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
 | Installation | https://hermes-agent.nousresearch.com/docs/getting-started/installation | 2026-07-23 | [official] |
-| Event hooks (plugin catalog, 11 gateway events, shell-hook wire protocol, exit 2, fail-open + `fail_closed`, consent by command string, `terminal` matcher) | https://hermesagent.com/docs/user-guide/features/hooks (301 from `hermes-agent.nousresearch.com/docs/user-guide/features/hooks`) | 2026-12-20 | [official] |
+| Event hooks (plugin catalog, 11 gateway events, shell-hook wire protocol, exit 2, fail-open + `fail_closed`, consent by command string, `terminal` matcher) | https://hermesagent.com/docs/user-guide/features/hooks (301 from `hermes-agent.nousresearch.com/docs/user-guide/features/hooks`) | 2026-12-31 | [official] |
 | Built-in tools reference (`terminal`, `process_manage`, `read_file`, `write_file`, `patch`, `search_files`) | https://hermesagent.com/docs/reference/tools-reference | 2026-12-15 | [official] |
 | Tools & toolsets (`web_search`, `web_extract`) | https://hermesagent.com/docs/user-guide/features/tools | 2026-12-15 | [official] |
 | CLI commands reference | https://hermes-agent.nousresearch.com/docs/reference/cli-commands | 2026-07-23 | [official] |

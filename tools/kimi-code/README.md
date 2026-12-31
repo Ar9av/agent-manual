@@ -56,7 +56,7 @@ Config format is TOML. Override the default directory with `KIMI_CODE_HOME`. Use
 
 > The official hooks docs carry no Beta notice (re-checked 2026-12-15). Fail-open: "Even if the script errors or times out, the CLI will not interrupt your work." Only `PreToolUse`, `Stop` and `UserPromptSubmit` can block.
 
-### Supported Events (20 total)
+### Supported Events (21 total)
 
 | Event | When | Filter field | Can Block? |
 |-------|------|-------------|-----------|
@@ -68,6 +68,7 @@ Config format is TOML. Override the default directory with `KIMI_CODE_HOME`. Use
 | `StopFailure` | Turn ends due to error | Error type | ❌ |
 | `SessionStart` | Session created or resumed | `startup` or `resume` | ❌ |
 | `SessionEnd` | Session closes | `exit` or `archive` | ❌ |
+| `PostToolBatch` | After all tool calls in a step finish (5 s wait; `additionalContext` injected before next step) | Comma-joined tool names | ❌ |
 | `UserPromptQueued` | A message is queued while a turn is running | ❓ | ❌ |
 | `TurnStarted` | A new turn starts | ❓ | ❌ |
 | `SessionHeartbeat` | Every 60 s while the session is alive | ❓ | ❌ |
@@ -179,7 +180,7 @@ Kimi Code CLI speaks the [Agent Client Protocol](https://agentclientprotocol.com
 
 | Topic | URL | Fetched | Label |
 |-------|-----|---------|-------|
-| Hooks event reference (20 events, user-only hook config, timeout 1–600 s default 30, SessionEnd exit/archive, no Beta notice) | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-15 | [official] |
+| Hooks event reference (21 events, user-only hook config, timeout 1–600 s default 30, SessionEnd exit/archive, no Beta notice) | https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html | 2026-12-31 | [official] |
 | Config files | https://www.kimi.com/code/docs/en/kimi-code-cli/configuration/config-files.html | 2026-07-23 | [official] |
 | Config files (mirror) | https://moonshotai.github.io/kimi-code/en/configuration/config-files | 2026-07-23 | [official mirror] |
 | Getting started / npm install | https://moonshotai.github.io/kimi-code/en/guides/getting-started | 2026-07-23 | [official mirror] |
